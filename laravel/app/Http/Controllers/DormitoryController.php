@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\BedSlot;
+use App\Models\DormBuilding;
+use App\Models\DormContract;
+use App\Models\DormRoom;
+use Illuminate\Contracts\View\View;
+
+class DormitoryController extends Controller
+{
+    public function index(): View
+    {
+        $activeBedSlots = BedSlot::query()->whereHas('dormRoom', fn ($query) => $query
+            ->where('status', 'active')
+            ->whereHas('dormBuilding', fn ($buildingQuery) => $buildingQuery->where('status', 'active')));
+        $totalBeds = (clone $activeBedSlots)->count();
+        $occupiedBeds = (clone $activeBedSlots)->where('status', 'occupied')->count();
+        $availableBeds = (clone $activeBedSlots)->where('status', 'available')->count();
+        $occupancyRate = $totalBeds > 0 ? (int) round(($occupiedBeds / $totalBeds) * 100) : 0;
+        $buildings = DormBuilding::query()
+            ->withCount('dormRooms')
+            ->orderBy('name')
+            ->get();
+        $rooms = DormRoom::query()
+            ->with('dormBuilding:id,name,code')
+            ->withCount('bedSlots')
+            ->withCount([
+                'bedSlots as occupied_bed_slots_count' => fn ($query) => $query->where('status', 'occupied'),
+                'bedSlots as available_bed_slots_count' => fn ($query) => $query->where('status', 'available'),
+            ])
+            ->orderBy('dorm_building_id')
+            ->orderBy('room_number')
+            ->get();
+
+        $rooms->each(function (DormRoom $room): void {
+            $room->setAttribute(
+                'occupancy_percent',
+                $room->bed_slots_count > 0
+                    ? (int) round(($room->occupied_bed_slots_count / $room->bed_slots_count) * 100)
+                    : 0,
+            );
+        });
+
+        $recentContracts = DormContract::query()
+            ->with('bedSlot.dormRoom.dormBuilding')
+            ->whereIn('status', ['active', 'pending'])
+            ->orderByDesc('start_date')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
+
+        $buildingCount = $buildings->count();
+        $roomCount = $rooms->count();
+        $activeContractCount = DormContract::query()->where('status', 'active')->count();
+        $pendingContractCount = DormContract::query()->where('status', 'pending')->count();
+
+        return view('home', compact(
+            'activeContractCount',
+            'availableBeds',
+            'buildingCount',
+            'buildings',
+            'occupiedBeds',
+            'occupancyRate',
+            'pendingContractCount',
+            'recentContracts',
+            'roomCount',
+            'rooms',
+            'totalBeds',
+        ));
+    }
+}
