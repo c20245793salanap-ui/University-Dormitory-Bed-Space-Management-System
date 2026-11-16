@@ -39,6 +39,10 @@
                         if ($field['type'] === 'date' && $fieldValue instanceof \DateTimeInterface) {
                             $fieldValue = $fieldValue->format('Y-m-d');
                         }
+
+                        if ($field['name'] === 'total_paid' && $fieldValue === null) {
+                            $fieldValue = '0.00';
+                        }
                     @endphp
                     <label class="form-field" for="{{ $field['name'] }}">
                         <span>{{ $field['label'] }} <i>*</i></span>
@@ -56,6 +60,7 @@
                                 type="{{ $field['type'] }}"
                                 value="{{ $fieldValue }}"
                                 @if (isset($field['step'])) step="{{ $field['step'] }}" min="0" @endif
+                                @if ($field['readonly'] ?? false) data-calculated-total readonly @endif
                                     @if ($field['type'] === 'text') maxlength="{{ $field['name'] === 'student_id' ? 30 : ($field['name'] === 'bed_slot' ? 20 : 255) }}" @endif
                                 required
                             >
@@ -110,8 +115,8 @@
                                     <td>
                                         @if (in_array($column['value'], ['status', 'lease_status'], true))
                                             <span class="badge badge-{{ strtolower($cellValue) }}">{{ $cellValue }}</span>
-                                        @elseif (in_array($column['value'], ['monthly_rate'], true))
-                                            {{ number_format((float) $cellValue, 2) }}
+                                        @elseif (in_array($column['value'], ['monthly_rate', 'security_deposit', 'total_paid'], true))
+                                            ₱{{ number_format((float) $cellValue, 2) }}
                                         @else
                                             {{ $cellValue }}
                                         @endif

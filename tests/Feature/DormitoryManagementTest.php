@@ -172,7 +172,7 @@ class DormitoryManagementTest extends TestCase
             'contract_start' => '2026-11-01',
             'contract_end' => '2027-05-31',
             'security_deposit' => 2500,
-            'total_paid' => 0,
+            'total_paid' => 0.08,
             'lease_status' => 'Pending',
         ];
 
@@ -183,11 +183,21 @@ class DormitoryManagementTest extends TestCase
             'student_id' => $student->id,
             'bed_slot_id' => $slot->id,
             'lease_status' => 'Pending',
+            'total_paid' => '5000.00',
         ]);
         $this->assertSame(
             '2026-11-01',
             DormContract::query()->firstOrFail()->contract_start->toDateString(),
         );
+    }
+
+    public function test_contract_form_marks_total_paid_as_a_calculated_value(): void
+    {
+        $this->get(route('dormitory.contracts.create'))
+            ->assertOk()
+            ->assertSee('Total paid (₱)')
+            ->assertSee('value="0.00"', false)
+            ->assertSee('data-calculated-total readonly', false);
     }
 
     public function test_active_contract_lifecycle_synchronizes_bed_occupancy(): void
@@ -233,6 +243,33 @@ class DormitoryManagementTest extends TestCase
         $this->delete(route('dormitory.contracts.destroy', ['contract' => $contract->id]))
             ->assertRedirect(route('dormitory.contracts.index'));
         $this->assertDatabaseHas('bed_slots', ['id' => $slot->id, 'status' => 'Vacant']);
+    }
+
+    public function test_contract_total_paid_is_recalculated_when_the_contract_is_updated(): void
+    {
+        $contract = DormContract::factory()->create([
+            'monthly_rate' => 2500,
+            'security_deposit' => 1500,
+            'total_paid' => 0,
+        ]);
+
+        $this->put(route('dormitory.contracts.update', ['contract' => $contract->id]), [
+            'student_id' => $contract->student_id,
+            'bed_slot_id' => $contract->bed_slot_id,
+            'monthly_rate' => 3200,
+            'contract_start' => $contract->contract_start->toDateString(),
+            'contract_end' => $contract->contract_end->toDateString(),
+            'security_deposit' => 1800,
+            'total_paid' => 0.08,
+            'lease_status' => 'Pending',
+        ])->assertRedirect(route('dormitory.contracts.index'));
+
+        $this->assertDatabaseHas('dorm_contracts', [
+            'id' => $contract->id,
+            'monthly_rate' => '3200.00',
+            'security_deposit' => '1800.00',
+            'total_paid' => '5000.00',
+        ]);
     }
 
     public function test_contract_creation_requires_an_available_bed_slot(): void

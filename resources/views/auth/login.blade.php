@@ -9,7 +9,7 @@
         @csrf
         <label class="auth-field">
             <span>Email address</span>
-            <input type="email" name="email" value="{{ old('email') }}" autocomplete="email" required autofocus>
+            <input id="email" type="email" name="email" value="{{ old('email') }}" placeholder="name@example.com" autocomplete="email" required autofocus>
         </label>
         <label class="auth-field">
             <span>Password</span>

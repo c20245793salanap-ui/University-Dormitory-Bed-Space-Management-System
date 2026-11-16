@@ -73,6 +73,7 @@ class DormitoryService
     {
         $model = $this->resourceDefinition($resource)['model'];
         $data = $this->sanitize($data);
+        $data = $this->calculateContractTotalPaid($resource, $data);
 
         return DB::transaction(function () use ($model, $resource, $data): Model {
             $bedSlot = null;
@@ -98,6 +99,7 @@ class DormitoryService
     {
         $model = $this->resourceDefinition($resource)['model'];
         $data = $this->sanitize($data);
+        $data = $this->calculateContractTotalPaid($resource, $data);
 
         return DB::transaction(function () use ($model, $resource, $record, $data): Model {
             $entry = $model::query()->findOrFail($record);
@@ -245,7 +247,7 @@ class DormitoryService
      *     title: string,
      *     singular: string,
      *     model: class-string<Model>,
-     *     fields: array<int, array{name: string, label: string, type: string, step?: string}>,
+     *     fields: array<int, array{name: string, label: string, type: string, step?: string, readonly?: bool}>,
      *     columns: array<int, array{label: string, value: string}>,
      *     searchable: array<int, string>,
      *     with: array<int, string>,
@@ -332,18 +334,20 @@ class DormitoryService
                 'fields' => [
                     ['name' => 'student_id', 'label' => 'Student', 'type' => 'select'],
                     ['name' => 'bed_slot_id', 'label' => 'Bed slot', 'type' => 'select'],
-                    ['name' => 'monthly_rate', 'label' => 'Monthly rate', 'type' => 'number', 'step' => '0.01'],
+                    ['name' => 'monthly_rate', 'label' => 'Monthly rate (₱)', 'type' => 'number', 'step' => '0.01'],
                     ['name' => 'contract_start', 'label' => 'Contract start', 'type' => 'date'],
                     ['name' => 'contract_end', 'label' => 'Contract end', 'type' => 'date'],
-                    ['name' => 'security_deposit', 'label' => 'Security deposit', 'type' => 'number', 'step' => '0.01'],
-                    ['name' => 'total_paid', 'label' => 'Total paid', 'type' => 'number', 'step' => '0.01'],
+                    ['name' => 'security_deposit', 'label' => 'Security deposit (₱)', 'type' => 'number', 'step' => '0.01'],
+                    ['name' => 'total_paid', 'label' => 'Total paid (₱)', 'type' => 'number', 'step' => '0.01', 'readonly' => true],
                     ['name' => 'lease_status', 'label' => 'Lease status', 'type' => 'select'],
                 ],
                 'columns' => [
                     ['label' => 'Student', 'value' => 'student.student_name'],
                     ['label' => 'Room', 'value' => 'bedSlot.dormRoom.room_number'],
                     ['label' => 'Bed', 'value' => 'bedSlot.bed_slot'],
-                    ['label' => 'Monthly rate', 'value' => 'monthly_rate'],
+                    ['label' => 'Monthly rate (₱)', 'value' => 'monthly_rate'],
+                    ['label' => 'Security deposit (₱)', 'value' => 'security_deposit'],
+                    ['label' => 'Total paid (₱)', 'value' => 'total_paid'],
                     ['label' => 'Lease status', 'value' => 'lease_status'],
                 ],
                 'searchable' => ['lease_status'],
@@ -379,6 +383,24 @@ class DormitoryService
             if (isset($data[$amountField])) {
                 $data[$amountField] = number_format((float) $data[$amountField], 2, '.', '');
             }
+        }
+
+        return $data;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function calculateContractTotalPaid(string $resource, array $data): array
+    {
+        if ($resource === 'contracts') {
+            $data['total_paid'] = number_format(
+                (float) $data['monthly_rate'] + (float) $data['security_deposit'],
+                2,
+                '.',
+                '',
+            );
         }
 
         return $data;

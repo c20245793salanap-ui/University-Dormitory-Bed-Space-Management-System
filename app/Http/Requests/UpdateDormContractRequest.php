@@ -27,7 +27,6 @@ class UpdateDormContractRequest extends DormitoryRequest
             'contract_start' => ['required', 'date'],
             'contract_end' => ['required', 'date', 'after_or_equal:contract_start'],
             'security_deposit' => ['required', 'numeric', 'min:0'],
-            'total_paid' => ['required', 'numeric', 'min:0'],
             'lease_status' => ['required', Rule::in(['Pending', 'Active'])],
         ];
     }
@@ -45,7 +44,6 @@ class UpdateDormContractRequest extends DormitoryRequest
             'contract_end.required' => 'Choose the contract end date.',
             'contract_end.after_or_equal' => 'The contract end date must be on or after its start date.',
             'security_deposit.required' => 'Enter the security deposit.',
-            'total_paid.required' => 'Enter the total paid so far.',
             'lease_status.in' => 'Choose Pending or Active for the lease status.',
         ];
     }

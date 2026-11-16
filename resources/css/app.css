@@ -201,6 +201,8 @@ button { color: inherit; }
 .form-panel { position: sticky; top: 18px; }
 .icon-link { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--border); border-radius: 7px; color: #52525b; background: #fff; font-size: 18px; }
 .icon-link:hover { background: var(--secondary); }
+.settings-panel { max-width: 760px; }
+.settings-form { max-width: 480px; }
 .record-form { display: grid; gap: 13px; margin-top: 18px; }
 .form-field { display: grid; gap: 6px; color: #3f3f46; font-size: 11px; font-weight: 500; }
 .form-field i { color: var(--destructive); font-style: normal; }

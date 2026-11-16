@@ -22,6 +22,16 @@ class AuthenticationTest extends TestCase
         $this->get(route('dormitory.students.index'))->assertRedirect(route('login'));
     }
 
+    public function test_login_form_accepts_email_addresses_with_browser_autocomplete(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('type="email"', false)
+            ->assertSee('name="email"', false)
+            ->assertSee('placeholder="name@example.com"', false)
+            ->assertSee('autocomplete="email"', false);
+    }
+
     public function test_user_can_register_and_is_signed_in_with_a_normalized_email(): void
     {
         $response = $this->post(route('register'), [
