@@ -1,12 +1,34 @@
-# Ignore the accidental duplicate project folder.
+# Duplicate project folder and accidental root lockfile.
 /University-Dormitory-Bed-Space-Management-System/
-
-# Dependency lockfile generated at the workspace root.
 /package-lock.json
 
-# Environment and editor files.
+# Laravel application.
+/laravel/.env
+/laravel/.env.backup
+/laravel/.env.production
+/laravel/vendor/
+/laravel/node_modules/
+/laravel/public/build/
+/laravel/public/fonts-manifest.dev.json
+/laravel/public/hot/
+/laravel/public/storage/
+/laravel/storage/*.key
+/laravel/storage/pail/
+
+# Environment, logs, cache, and editor files.
 .env
 .env.*
 !.env.example
-.vscode/
-.idea/
+*.log
+.DS_Store
+.phpactor.json
+.phpunit.result.cache
+/.codex
+/.cursor
+/.idea
+/.nova
+/.phpunit.cache
+/.vscode
+/.zed
+/auth.json
+Thumbs.db
