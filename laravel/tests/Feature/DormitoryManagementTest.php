@@ -117,6 +117,43 @@ class DormitoryManagementTest extends TestCase
         $this->postJson('/dorm-rooms', [])->assertUnauthorized();
     }
 
+    public function test_staff_cannot_modify_dormitory_records(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->postJson('/dorm-rooms', [])->assertForbidden();
+        $this->postJson('/dorm-contracts', [])->assertForbidden();
+    }
+
+    public function test_admin_command_promotes_an_existing_account(): void
+    {
+        $user = User::factory()->create(['email' => 'admin@example.com']);
+
+        $this->artisan('dormitory:make-admin', ['email' => $user->email])
+            ->assertExitCode(0);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'role' => 'admin',
+        ]);
+    }
+
+    public function test_registration_cannot_assign_admin_role(): void
+    {
+        $this->post('/register', [
+            'name' => 'New Staff',
+            'email' => 'new-staff@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'role' => 'admin',
+        ])->assertRedirect('/login');
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'new-staff@example.com',
+            'role' => 'staff',
+        ]);
+    }
+
     public function test_contract_creation_dependencies_exclude_pending_and_occupied_slots(): void
     {
         $this->authenticate();
@@ -131,6 +168,11 @@ class DormitoryManagementTest extends TestCase
     {
         $this->authenticate();
         $this->seed(DormitorySampleDataSeeder::class);
+
+        $this->getJson('/api/home')
+            ->assertOk()
+            ->assertJsonPath('rooms.0.dorm_building.name', 'Main Building')
+            ->assertJsonPath('recentContracts.0.bed_slot.dorm_room.dorm_building.name', 'North Hall');
 
         $this->get('/')
             ->assertOk()
@@ -211,7 +253,10 @@ class DormitoryManagementTest extends TestCase
 
     private function authenticate(): void
     {
-        $this->actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        $user->forceFill(['role' => 'admin'])->save();
+
+        $this->actingAs($user);
     }
 
     private function createStudent(string $studentNumber): Student

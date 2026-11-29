@@ -7,10 +7,44 @@ use App\Models\DormBuilding;
 use App\Models\DormContract;
 use App\Models\DormRoom;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 
 class DormitoryController extends Controller
 {
     public function index(): View
+    {
+        return view('app', [
+            'page' => 'home',
+            'pageProps' => [
+                'page' => 'home',
+                'initialData' => json_decode($this->data()->getContent(), true),
+            ],
+        ]);
+    }
+
+    public function rooms(): View
+    {
+        return view('app', [
+            'page' => 'rooms',
+            'pageProps' => [
+                'page' => 'rooms',
+                'role' => auth()->user()?->role,
+            ],
+        ]);
+    }
+
+    public function contracts(): View
+    {
+        return view('app', [
+            'page' => 'contracts',
+            'pageProps' => [
+                'page' => 'contracts',
+                'role' => auth()->user()?->role,
+            ],
+        ]);
+    }
+
+    public function data(): JsonResponse
     {
         $activeBedSlots = BedSlot::query()->whereHas('dormRoom', fn ($query) => $query
             ->where('status', 'active')
@@ -56,18 +90,19 @@ class DormitoryController extends Controller
         $activeContractCount = DormContract::query()->where('status', 'active')->count();
         $pendingContractCount = DormContract::query()->where('status', 'pending')->count();
 
-        return view('home', compact(
-            'activeContractCount',
-            'availableBeds',
-            'buildingCount',
-            'buildings',
-            'occupiedBeds',
-            'occupancyRate',
-            'pendingContractCount',
-            'recentContracts',
-            'roomCount',
-            'rooms',
-            'totalBeds',
-        ));
+        return response()->json([
+            'activeContractCount' => $activeContractCount,
+            'availableBeds' => $availableBeds,
+            'buildingCount' => $buildingCount,
+            'buildings' => $buildings,
+            'occupiedBeds' => $occupiedBeds,
+            'occupancyRate' => $occupancyRate,
+            'pendingContractCount' => $pendingContractCount,
+            'recentContracts' => $recentContracts,
+            'roomCount' => $roomCount,
+            'rooms' => $rooms,
+            'totalBeds' => $totalBeds,
+            'user' => auth()->user()?->only(['name', 'email', 'role']),
+        ]);
     }
 }

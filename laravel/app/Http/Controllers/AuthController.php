@@ -17,12 +17,27 @@ class AuthController extends Controller
 {
     public function create(): View
     {
-        return view('auth.login');
+        return view('app', [
+            'page' => 'login',
+            'pageProps' => [
+                'page' => 'login',
+                'status' => session('status'),
+                'old' => old(),
+                'errors' => session('errors')?->getBag('default')?->toArray() ?? [],
+            ],
+        ]);
     }
 
     public function register(): View
     {
-        return view('auth.register');
+        return view('app', [
+            'page' => 'register',
+            'pageProps' => [
+                'page' => 'register',
+                'old' => old(),
+                'errors' => session('errors')?->getBag('default')?->toArray() ?? [],
+            ],
+        ]);
     }
 
     public function storeRegistration(Request $request): RedirectResponse
@@ -67,7 +82,15 @@ class AuthController extends Controller
 
     public function requestPasswordReset(): View
     {
-        return view('auth.forgot-password');
+        return view('app', [
+            'page' => 'forgot-password',
+            'pageProps' => [
+                'page' => 'forgot-password',
+                'status' => session('status'),
+                'old' => old(),
+                'errors' => session('errors')?->getBag('default')?->toArray() ?? [],
+            ],
+        ]);
     }
 
     public function sendPasswordResetLink(Request $request): RedirectResponse
@@ -92,9 +115,15 @@ class AuthController extends Controller
 
     public function resetPassword(Request $request, string $token): View
     {
-        return view('auth.reset-password', [
-            'token' => $token,
-            'email' => $request->query('email'),
+        return view('app', [
+            'page' => 'reset-password',
+            'pageProps' => [
+                'page' => 'reset-password',
+                'token' => $token,
+                'email' => $request->query('email'),
+                'old' => old(),
+                'errors' => session('errors')?->getBag('default')?->toArray() ?? [],
+            ],
         ]);
     }
 

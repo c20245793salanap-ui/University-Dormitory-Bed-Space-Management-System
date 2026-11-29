@@ -1,0 +1,12 @@
+# Ignore the accidental duplicate project folder.
+/University-Dormitory-Bed-Space-Management-System/
+
+# Dependency lockfile generated at the workspace root.
+/package-lock.json
+
+# Environment and editor files.
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
