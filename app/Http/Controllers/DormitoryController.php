@@ -3,14 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Services\DormitoryService;
-use Illuminate\Contracts\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class DormitoryController extends Controller
 {
     public function __construct(private DormitoryService $service) {}
 
-    public function dashboard(): View
+    public function dashboard(): Response
     {
-        return view('dormitory.dashboard', $this->service->dashboardData());
+        return Inertia::render('Dormitory/Dashboard', $this->service->dashboardData());
     }
 }

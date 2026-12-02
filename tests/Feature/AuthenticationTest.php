@@ -7,29 +7,60 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_registered_users_can_open_dashboard_but_not_admin_management_pages(): void
+    {
+        $user = User::factory()->create(['is_admin' => false]);
+
+        $this->actingAs($user)
+            ->get(route('dormitory.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dormitory/Dashboard')
+                ->where('auth.user.is_admin', false));
+
+        $this->get(route('dormitory.students.index'))->assertForbidden();
+    }
+
+    public function test_admin_can_open_admin_workspace(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->get(route('dormitory.dashboard'))
+            ->assertOk();
+    }
+
     public function test_guests_can_open_authentication_pages_and_are_redirected_from_the_workspace(): void
     {
-        $this->get(route('login'))->assertOk();
-        $this->get(route('register'))->assertOk();
-        $this->get(route('password.request'))->assertOk();
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/Login'));
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/Register'));
+        $this->get(route('password.request'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/ForgotPassword'));
         $this->get(route('dormitory.dashboard'))->assertRedirect(route('login'));
         $this->get(route('dormitory.students.index'))->assertRedirect(route('login'));
     }
 
-    public function test_login_form_accepts_email_addresses_with_browser_autocomplete(): void
+    public function test_login_page_is_rendered_as_an_inertia_component(): void
     {
         $this->get(route('login'))
             ->assertOk()
-            ->assertSee('type="email"', false)
-            ->assertSee('name="email"', false)
-            ->assertSee('placeholder="name@example.com"', false)
-            ->assertSee('autocomplete="email"', false);
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/Login'));
     }
 
     public function test_user_can_register_and_is_signed_in_with_a_normalized_email(): void
@@ -43,6 +74,12 @@ class AuthenticationTest extends TestCase
 
         $response->assertRedirect(route('dormitory.dashboard'));
         $this->assertAuthenticated();
+        $this->get(route('dormitory.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dormitory/Dashboard')
+                ->where('auth.user.name', 'Dormitory Manager')
+                ->where('auth.user.is_admin', null));
         $this->assertDatabaseHas('users', [
             'name' => 'Dormitory Manager',
             'email' => 'manager@example.com',

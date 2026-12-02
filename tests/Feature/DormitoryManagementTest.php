@@ -9,6 +9,7 @@ use App\Models\DormRoom;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class DormitoryManagementTest extends TestCase
@@ -19,7 +20,7 @@ class DormitoryManagementTest extends TestCase
     {
         parent::setUp();
 
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->admin()->create());
     }
 
     public function test_dashboard_shows_occupancy_and_recent_contracts(): void
@@ -40,9 +41,11 @@ class DormitoryManagementTest extends TestCase
 
         $this->get(route('dormitory.dashboard'))
             ->assertOk()
-            ->assertSee('North Hall')
-            ->assertSee('Juan Dela Cruz')
-            ->assertSee('100%');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dormitory/Dashboard')
+                ->where('occupancyRate', 100)
+                ->where('recentContracts.0.student.student_name', 'Juan Dela Cruz')
+                ->where('recentContracts.0.bed_slot.dorm_room.dorm_building.building_name', 'North Hall'));
     }
 
     public function test_student_management_page_lists_records_and_renders_the_form(): void
@@ -54,9 +57,26 @@ class DormitoryManagementTest extends TestCase
 
         $this->get(route('dormitory.students.index'))
             ->assertOk()
-            ->assertSee('Add Student')
-            ->assertSee('BSIS-2026-010')
-            ->assertSee('Ana Garcia');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dormitory/Manage')
+                ->where('definition.title', 'Students')
+                ->where('records.data.0.student_id', 'BSIS-2026-010')
+                ->where('records.data.0.student_name', 'Ana Garcia'));
+    }
+
+    public function test_student_names_reject_numbers_and_other_characters(): void
+    {
+        $this->from(route('dormitory.students.index'))
+            ->post(route('dormitory.students.store'), [
+                'student_id' => 'BSIS-2026-099',
+                'student_name' => 'Maria 123',
+            ])
+            ->assertRedirect(route('dormitory.students.index'))
+            ->assertSessionHasErrors([
+                'student_name' => 'Student name may contain letters and spaces only.',
+            ]);
+
+        $this->assertDatabaseCount('students', 0);
     }
 
     public function test_student_records_can_be_created_and_duplicate_student_ids_are_rejected(): void
@@ -147,7 +167,7 @@ class DormitoryManagementTest extends TestCase
             ->post(route('dormitory.contracts.store'), [
                 'student_id' => $student->id,
                 'bed_slot_id' => $slot->id,
-                'monthly_rate' => 2500,
+                'monthly_rate' => 99,
                 'contract_start' => '2026-12-01',
                 'contract_end' => '2026-11-30',
                 'security_deposit' => 2500,
@@ -168,7 +188,7 @@ class DormitoryManagementTest extends TestCase
         $contractData = [
             'student_id' => $student->id,
             'bed_slot_id' => $slot->id,
-            'monthly_rate' => 2500,
+            'monthly_rate' => 99,
             'contract_start' => '2026-11-01',
             'contract_end' => '2027-05-31',
             'security_deposit' => 2500,
@@ -183,7 +203,7 @@ class DormitoryManagementTest extends TestCase
             'student_id' => $student->id,
             'bed_slot_id' => $slot->id,
             'lease_status' => 'Pending',
-            'total_paid' => '5000.00',
+            'total_paid' => '2599.00',
         ]);
         $this->assertSame(
             '2026-11-01',
@@ -195,9 +215,34 @@ class DormitoryManagementTest extends TestCase
     {
         $this->get(route('dormitory.contracts.create'))
             ->assertOk()
-            ->assertSee('Total paid (₱)')
-            ->assertSee('value="0.00"', false)
-            ->assertSee('data-calculated-total readonly', false);
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dormitory/Manage')
+                ->where('definition.fields.6.name', 'total_paid')
+                ->where('definition.fields.6.readonly', true));
+    }
+
+    public function test_contract_rejects_amounts_above_the_digit_limits(): void
+    {
+        $student = Student::factory()->create();
+        $slot = BedSlot::factory()->create();
+
+        $this->from(route('dormitory.contracts.index'))
+            ->post(route('dormitory.contracts.store'), [
+                'student_id' => $student->id,
+                'bed_slot_id' => $slot->id,
+                'monthly_rate' => 100,
+                'contract_start' => '2026-11-01',
+                'contract_end' => '2027-05-31',
+                'security_deposit' => 1000000,
+                'lease_status' => 'Pending',
+            ])
+            ->assertRedirect(route('dormitory.contracts.index'))
+            ->assertSessionHasErrors([
+                'monthly_rate' => 'The monthly rate cannot exceed ₱99.',
+                'security_deposit' => 'The security deposit cannot exceed ₱999999.',
+            ]);
+
+        $this->assertDatabaseCount('dorm_contracts', 0);
     }
 
     public function test_active_contract_lifecycle_synchronizes_bed_occupancy(): void
@@ -208,7 +253,7 @@ class DormitoryManagementTest extends TestCase
         $contractData = [
             'student_id' => $student->id,
             'bed_slot_id' => $slot->id,
-            'monthly_rate' => 2500,
+            'monthly_rate' => 99,
             'contract_start' => '2026-11-01',
             'contract_end' => '2027-05-31',
             'security_deposit' => 2500,
@@ -248,7 +293,7 @@ class DormitoryManagementTest extends TestCase
     public function test_contract_total_paid_is_recalculated_when_the_contract_is_updated(): void
     {
         $contract = DormContract::factory()->create([
-            'monthly_rate' => 2500,
+            'monthly_rate' => 99,
             'security_deposit' => 1500,
             'total_paid' => 0,
         ]);
@@ -256,7 +301,7 @@ class DormitoryManagementTest extends TestCase
         $this->put(route('dormitory.contracts.update', ['contract' => $contract->id]), [
             'student_id' => $contract->student_id,
             'bed_slot_id' => $contract->bed_slot_id,
-            'monthly_rate' => 3200,
+            'monthly_rate' => 99,
             'contract_start' => $contract->contract_start->toDateString(),
             'contract_end' => $contract->contract_end->toDateString(),
             'security_deposit' => 1800,
@@ -266,9 +311,9 @@ class DormitoryManagementTest extends TestCase
 
         $this->assertDatabaseHas('dorm_contracts', [
             'id' => $contract->id,
-            'monthly_rate' => '3200.00',
+            'monthly_rate' => '99.00',
             'security_deposit' => '1800.00',
-            'total_paid' => '5000.00',
+            'total_paid' => '1899.00',
         ]);
     }
 
@@ -281,7 +326,7 @@ class DormitoryManagementTest extends TestCase
             ->post(route('dormitory.contracts.store'), [
                 'student_id' => $student->id,
                 'bed_slot_id' => $slot->id,
-                'monthly_rate' => 2500,
+                'monthly_rate' => 99,
                 'contract_start' => '2026-11-01',
                 'contract_end' => '2027-05-31',
                 'security_deposit' => 2500,
@@ -340,8 +385,10 @@ class DormitoryManagementTest extends TestCase
             'contract' => $contract->id,
         ]))
             ->assertOk()
-            ->assertSee('value="2026-11-01"', false)
-            ->assertSee('value="2027-05-31"', false);
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dormitory/Manage')
+                ->where('editing.contract_start', '2026-11-01')
+                ->where('editing.contract_end', '2027-05-31'));
     }
 
     public function test_building_with_rooms_cannot_be_deleted(): void

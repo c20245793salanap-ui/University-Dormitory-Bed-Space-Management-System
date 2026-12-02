@@ -4,14 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdatePasswordRequest;
 use App\Http\Requests\UpdateProfileRequest;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ProfileController extends Controller
 {
-    public function edit(): View
+    public function edit(): Response
     {
-        return view('settings.profile');
+        return Inertia::render('Settings/Profile');
     }
 
     public function update(UpdateProfileRequest $request): RedirectResponse

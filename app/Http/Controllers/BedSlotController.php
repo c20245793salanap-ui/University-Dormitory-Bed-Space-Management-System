@@ -5,25 +5,26 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreBedSlotRequest;
 use App\Http\Requests\UpdateBedSlotRequest;
 use App\Services\DormitoryService;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class BedSlotController extends Controller
 {
     public function __construct(private DormitoryService $service) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        return view('dormitory.manage', $this->service->managementData(
+        return Inertia::render('Dormitory/Manage', $this->service->managementData(
             'bed-slots',
             search: $request->query('search', ''),
         ));
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        return view('dormitory.manage', $this->service->managementData('bed-slots'));
+        return Inertia::render('Dormitory/Manage', $this->service->managementData('bed-slots'));
     }
 
     public function store(StoreBedSlotRequest $request): RedirectResponse
@@ -33,9 +34,9 @@ class BedSlotController extends Controller
         return to_route('dormitory.bed-slots.index')->with('success', 'Bed slot added successfully.');
     }
 
-    public function edit(int $bedSlot): View
+    public function edit(int $bedSlot): Response
     {
-        return view('dormitory.manage', $this->service->managementData('bed-slots', $bedSlot));
+        return Inertia::render('Dormitory/Manage', $this->service->managementData('bed-slots', $bedSlot));
     }
 
     public function update(UpdateBedSlotRequest $request, int $bedSlot): RedirectResponse

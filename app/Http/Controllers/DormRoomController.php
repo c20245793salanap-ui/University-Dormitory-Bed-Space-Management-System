@@ -5,25 +5,26 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreDormRoomRequest;
 use App\Http\Requests\UpdateDormRoomRequest;
 use App\Services\DormitoryService;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class DormRoomController extends Controller
 {
     public function __construct(private DormitoryService $service) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        return view('dormitory.manage', $this->service->managementData(
+        return Inertia::render('Dormitory/Manage', $this->service->managementData(
             'rooms',
             search: $request->query('search', ''),
         ));
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        return view('dormitory.manage', $this->service->managementData('rooms'));
+        return Inertia::render('Dormitory/Manage', $this->service->managementData('rooms'));
     }
 
     public function store(StoreDormRoomRequest $request): RedirectResponse
@@ -33,9 +34,9 @@ class DormRoomController extends Controller
         return to_route('dormitory.rooms.index')->with('success', 'Room added successfully.');
     }
 
-    public function edit(int $room): View
+    public function edit(int $room): Response
     {
-        return view('dormitory.manage', $this->service->managementData('rooms', $room));
+        return Inertia::render('Dormitory/Manage', $this->service->managementData('rooms', $room));
     }
 
     public function update(UpdateDormRoomRequest $request, int $room): RedirectResponse

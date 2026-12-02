@@ -22,7 +22,7 @@ class DormContractFactory extends Factory
         return [
             'student_id' => Student::factory(),
             'bed_slot_id' => BedSlot::factory(),
-            'monthly_rate' => fake()->randomFloat(2, 1500, 4000),
+            'monthly_rate' => fake()->randomFloat(2, 10, 99),
             'contract_start' => fake()->dateTimeBetween('-1 month', '+1 month')->format('Y-m-d'),
             'contract_end' => fake()->dateTimeBetween('+2 months', '+1 year')->format('Y-m-d'),
             'security_deposit' => fake()->randomFloat(2, 1500, 4000),

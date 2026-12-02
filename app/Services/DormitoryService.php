@@ -46,6 +46,12 @@ class DormitoryService
         $model = $definition['model'];
         $search = trim(strip_tags($search));
         $editing = $record === null ? null : $model::query()->findOrFail($record);
+        if ($editing instanceof DormContract) {
+            $contract = $editing;
+            $editing = $editing->toArray();
+            $editing['contract_start'] = $contract->contract_start?->toDateString();
+            $editing['contract_end'] = $contract->contract_end?->toDateString();
+        }
         $records = $model::query()
             ->with($definition['with'])
             ->when($search !== '', function ($query) use ($definition, $search): void {
@@ -334,10 +340,10 @@ class DormitoryService
                 'fields' => [
                     ['name' => 'student_id', 'label' => 'Student', 'type' => 'select'],
                     ['name' => 'bed_slot_id', 'label' => 'Bed slot', 'type' => 'select'],
-                    ['name' => 'monthly_rate', 'label' => 'Monthly rate (₱)', 'type' => 'number', 'step' => '0.01'],
+                    ['name' => 'monthly_rate', 'label' => 'Monthly rate (₱)', 'type' => 'number', 'step' => '0.01', 'min' => '0', 'max' => '99'],
                     ['name' => 'contract_start', 'label' => 'Contract start', 'type' => 'date'],
                     ['name' => 'contract_end', 'label' => 'Contract end', 'type' => 'date'],
-                    ['name' => 'security_deposit', 'label' => 'Security deposit (₱)', 'type' => 'number', 'step' => '0.01'],
+                    ['name' => 'security_deposit', 'label' => 'Security deposit (₱)', 'type' => 'number', 'step' => '0.01', 'min' => '0', 'max' => '999999'],
                     ['name' => 'total_paid', 'label' => 'Total paid (₱)', 'type' => 'number', 'step' => '0.01', 'readonly' => true],
                     ['name' => 'lease_status', 'label' => 'Lease status', 'type' => 'select'],
                 ],

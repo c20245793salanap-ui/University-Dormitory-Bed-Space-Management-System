@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ProfileControllerTest extends TestCase
@@ -18,12 +19,9 @@ class ProfileControllerTest extends TestCase
         $this->actingAs($user)
             ->get(route('profile.edit'))
             ->assertOk()
-            ->assertSee('Profile settings')
-            ->assertSee('value="Dormitory Manager"', false)
-            ->assertSee('name="current_password"', false)
-            ->assertSee('name="password_confirmation"', false)
-            ->assertSee('aria-label="Main navigation"', false)
-            ->assertSee('Settings');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Settings/Profile')
+                ->where('auth.user.name', 'Dormitory Manager'));
     }
 
     public function test_users_can_update_their_name_and_extra_fields_are_ignored(): void

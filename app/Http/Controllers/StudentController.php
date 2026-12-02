@@ -5,25 +5,26 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreStudentRequest;
 use App\Http\Requests\UpdateStudentRequest;
 use App\Services\DormitoryService;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class StudentController extends Controller
 {
     public function __construct(private DormitoryService $service) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        return view('dormitory.manage', $this->service->managementData(
+        return Inertia::render('Dormitory/Manage', $this->service->managementData(
             'students',
             search: $request->query('search', ''),
         ));
     }
 
-    public function create(): View
+    public function create(): Response
     {
-        return view('dormitory.manage', $this->service->managementData('students'));
+        return Inertia::render('Dormitory/Manage', $this->service->managementData('students'));
     }
 
     public function store(StoreStudentRequest $request): RedirectResponse
@@ -33,9 +34,9 @@ class StudentController extends Controller
         return to_route('dormitory.students.index')->with('success', 'Student added successfully.');
     }
 
-    public function edit(int $student): View
+    public function edit(int $student): Response
     {
-        return view('dormitory.manage', $this->service->managementData('students', $student));
+        return Inertia::render('Dormitory/Manage', $this->service->managementData('students', $student));
     }
 
     public function update(UpdateStudentRequest $request, int $student): RedirectResponse

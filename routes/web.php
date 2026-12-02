@@ -38,7 +38,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/settings/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/settings/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
+});
 
+Route::middleware(['auth', 'admin'])->group(function (): void {
     Route::resource('students', StudentController::class)
         ->except(['show'])
         ->names('dormitory.students');
