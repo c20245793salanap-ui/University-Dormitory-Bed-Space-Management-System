@@ -2,6 +2,16 @@
 /University-Dormitory-Bed-Space-Management-System/
 /package-lock.json
 
+# Root Laravel application.
+/vendor/
+/node_modules/
+/public/build/
+/public/fonts-manifest.dev.json
+/public/hot/
+/public/storage/
+/storage/*.key
+/storage/pail/
+
 # Laravel application.
 /laravel/.env
 /laravel/.env.backup
