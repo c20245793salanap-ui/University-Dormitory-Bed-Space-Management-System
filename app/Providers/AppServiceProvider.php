@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Inertia\ExceptionResponse;
+use Inertia\Inertia;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,6 +34,22 @@ class AppServiceProvider extends ServiceProvider
         }
 
         $this->configureRateLimiting();
+        $this->configureExceptionPages();
+    }
+
+    private function configureExceptionPages(): void
+    {
+        Inertia::handleExceptionsUsing(function (ExceptionResponse $response): ?ExceptionResponse {
+            if ($response->statusCode() !== 429) {
+                return null;
+            }
+
+            $retryAfterSeconds = max(1, (int) $response->response->headers->get('Retry-After', 60));
+
+            return $response
+                ->render('Errors/TooManyRequests', ['retryAfterSeconds' => $retryAfterSeconds])
+                ->withSharedData();
+        });
     }
 
     private function configureRateLimiting(): void

@@ -10,10 +10,14 @@ export default function Login() {
     const [email, setEmail] = useState(old?.email ?? '');
     const [password, setPassword] = useState('');
     const [remember, setRemember] = useState(Boolean(old?.remember));
+    const [processing, setProcessing] = useState(false);
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        router.post('/login', { email, password, remember: remember ? '1' : '' });
+        router.post('/login', { email, password, remember: remember ? '1' : '' }, {
+            onStart: () => setProcessing(true),
+            onFinish: () => setProcessing(false),
+        });
     };
 
     return (
@@ -34,7 +38,9 @@ export default function Login() {
                         <input type="checkbox" name="remember" value="1" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
                         <span>Remember me</span>
                     </label>
-                    <button className="button button-primary button-full" type="submit">Sign in</button>
+                    <button className="button button-primary button-full" type="submit" disabled={processing}>
+                        {processing ? 'Signing in…' : 'Sign in'}
+                    </button>
                 </form>
                 <div className="auth-links">
                     <Link href="/forgot-password">Forgot your password?</Link>

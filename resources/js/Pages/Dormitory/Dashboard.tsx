@@ -5,11 +5,11 @@ type Contract = {
     id: number;
     lease_status: string;
     student: { student_name: string };
-    bedSlot: {
+    bed_slot: {
         bed_slot: string;
-        dormRoom: {
+        dorm_room: {
             room_number: string;
-            dormBuilding: { building_name: string };
+            dorm_building: { building_name: string };
         };
     };
 };
@@ -94,7 +94,7 @@ export default function Dashboard(props: Props) {
                                         <div className="recent-detail">
                                             <strong>{contract.student.student_name}</strong>
                                             <span>
-                                                {contract.bedSlot.dormRoom.dormBuilding.building_name} · Room {contract.bedSlot.dormRoom.room_number} · Bed {contract.bedSlot.bed_slot}
+                                                {contract.bed_slot.dorm_room.dorm_building.building_name} · Room {contract.bed_slot.dorm_room.room_number} · Bed {contract.bed_slot.bed_slot}
                                             </span>
                                         </div>
                                         <span className={`badge badge-${contract.lease_status.toLowerCase()}`}>{contract.lease_status}</span>

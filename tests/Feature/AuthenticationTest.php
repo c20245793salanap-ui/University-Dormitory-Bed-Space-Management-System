@@ -7,6 +7,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -61,6 +62,33 @@ class AuthenticationTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Auth/Login'));
+    }
+
+    public function test_excessive_login_attempts_render_a_retry_page(): void
+    {
+        $email = Str::uuid().'@example.test';
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->withHeaders(['X-Inertia' => 'true'])
+                ->from(route('login'))
+                ->post(route('login'), [
+                    'email' => $email,
+                    'password' => 'incorrect-password',
+                ])
+                ->assertRedirect(route('login'));
+        }
+
+        $response = $this->from(route('login'))
+            ->post(route('login'), [
+                'email' => $email,
+                'password' => 'incorrect-password',
+            ]);
+
+        $response->assertTooManyRequests()
+            ->assertHeader('X-Inertia', 'true')
+            ->assertJsonPath('component', 'Errors/TooManyRequests')
+            ->assertJsonStructure(['props' => ['retryAfterSeconds']]);
+        $this->assertGreaterThan(0, (int) $response->json('props.retryAfterSeconds'));
     }
 
     public function test_user_can_register_and_is_signed_in_with_a_normalized_email(): void
