@@ -11,11 +11,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('dorm_buildings', function (Blueprint $table) {
-            $table->id();
-            $table->string('building_name')->unique();
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('dorm_buildings')) {
+            Schema::create('dorm_buildings', function (Blueprint $table) {
+                $table->id();
+                $table->string('building_name')->unique();
+                $table->timestamps();
+            });
+        }
     }
 
     /**
@@ -23,6 +25,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        if (Schema::hasColumn('dorm_buildings', 'code')) {
+            return;
+        }
+
         Schema::dropIfExists('dorm_buildings');
     }
 };

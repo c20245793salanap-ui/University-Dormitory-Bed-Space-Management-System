@@ -11,13 +11,15 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('dorm_rooms', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('dorm_building_id')->constrained('dorm_buildings');
-            $table->string('room_number', 30);
-            $table->unique(['dorm_building_id', 'room_number']);
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('dorm_rooms')) {
+            Schema::create('dorm_rooms', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('dorm_building_id')->constrained('dorm_buildings');
+                $table->string('room_number', 30);
+                $table->unique(['dorm_building_id', 'room_number']);
+                $table->timestamps();
+            });
+        }
     }
 
     /**
@@ -25,6 +27,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        if (Schema::hasColumn('dorm_rooms', 'capacity')) {
+            return;
+        }
+
         Schema::dropIfExists('dorm_rooms');
     }
 };

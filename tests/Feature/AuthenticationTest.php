@@ -152,6 +152,19 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_user_can_sign_in_when_remember_me_is_unchecked(): void
+    {
+        $user = User::factory()->create();
+
+        $this->post(route('login'), [
+            'email' => $user->email,
+            'password' => 'password',
+            'remember' => '',
+        ])->assertRedirect(route('dormitory.dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_invalid_credentials_do_not_sign_in(): void
     {
         $user = User::factory()->create();

@@ -42,6 +42,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        if (Schema::hasTable('students') && Schema::hasColumn('students', 'student_number')) {
+            return;
+        }
+
         Schema::dropIfExists('users');
         Schema::dropIfExists('password_reset_tokens');
         Schema::dropIfExists('sessions');

@@ -78,7 +78,7 @@ export default function Dashboard(props: Props) {
                     <section className="panel recent-panel">
                         <div className="panel-heading">
                             <div><p className="page-kicker">LATEST ACTIVITY</p><h2>Recent contracts</h2></div>
-                            <Link className="text-link" href="/contracts">View all →</Link>
+                            {auth.user.is_admin && <Link className="text-link" href="/contracts">View all →</Link>}
                         </div>
                         {props.recentContracts.length === 0 ? (
                             <div className="empty-state">
