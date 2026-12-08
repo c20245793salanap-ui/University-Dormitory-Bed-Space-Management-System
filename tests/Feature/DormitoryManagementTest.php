@@ -64,6 +64,107 @@ class DormitoryManagementTest extends TestCase
                 ->where('records.data.0.student_name', 'Ana Garcia'));
     }
 
+    public function test_archiving_a_student_preserves_the_student_and_contract_history(): void
+    {
+        $student = Student::factory()->create();
+        $contract = DormContract::factory()->for($student)->create();
+
+        $this->post(route('dormitory.students.archive', ['student' => $student->id]))
+            ->assertRedirect(route('dormitory.students.index'))
+            ->assertSessionHas('success', 'Student archived successfully.');
+
+        $this->assertModelExists($student);
+        $this->assertNotNull($student->fresh()->archived_at);
+        $this->assertDatabaseHas('dorm_contracts', [
+            'id' => $contract->id,
+            'student_id' => $student->id,
+        ]);
+    }
+
+    public function test_archived_students_are_hidden_from_the_active_list_and_can_be_restored(): void
+    {
+        $student = Student::factory()->create();
+
+        $this->post(route('dormitory.students.archive', ['student' => $student->id]))
+            ->assertRedirect(route('dormitory.students.index'));
+
+        $this->get(route('dormitory.students.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('archived', false)
+                ->where('records.total', 0));
+
+        $this->get(route('dormitory.students.index', ['archived' => 1]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('archived', true)
+                ->where('records.total', 1)
+                ->where('records.data.0.id', $student->id));
+
+        $this->post(route('dormitory.students.restore', ['student' => $student->id]))
+            ->assertRedirect(route('dormitory.students.index', ['archived' => 1]))
+            ->assertSessionHas('success', 'Student restored successfully.');
+
+        $this->assertDatabaseHas('students', [
+            'id' => $student->id,
+            'archived_at' => null,
+        ]);
+        $this->get(route('dormitory.students.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('records.total', 1)
+                ->where('records.data.0.id', $student->id));
+    }
+
+    public function test_archived_students_are_not_offered_for_new_contracts(): void
+    {
+        $student = Student::factory()->create();
+
+        $this->post(route('dormitory.students.archive', ['student' => $student->id]))
+            ->assertRedirect(route('dormitory.students.index'));
+
+        $this->get(route('dormitory.contracts.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('formOptions.student_id', []));
+    }
+
+    public function test_dashboard_counts_only_active_students(): void
+    {
+        Student::factory()->create();
+        $archivedStudent = Student::factory()->create();
+
+        $this->post(route('dormitory.students.archive', ['student' => $archivedStudent->id]))
+            ->assertRedirect(route('dormitory.students.index'));
+
+        $this->get(route('dormitory.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('studentCount', 1));
+    }
+
+    public function test_non_admin_cannot_archive_a_student(): void
+    {
+        $student = Student::factory()->create();
+
+        $this->actingAs(User::factory()->create(['is_admin' => false]))
+            ->post(route('dormitory.students.archive', ['student' => $student->id]))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('students', [
+            'id' => $student->id,
+            'archived_at' => null,
+        ]);
+    }
+
+    public function test_student_delete_endpoint_is_unavailable(): void
+    {
+        $student = Student::factory()->create();
+
+        $this->delete('/students/'.$student->id)->assertMethodNotAllowed();
+
+        $this->assertModelExists($student);
+    }
+
     public function test_student_names_reject_numbers_and_other_characters(): void
     {
         $this->from(route('dormitory.students.index'))
@@ -218,7 +319,9 @@ class DormitoryManagementTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Dormitory/Manage')
                 ->where('definition.fields.6.name', 'total_paid')
-                ->where('definition.fields.6.readonly', true));
+                ->where('definition.fields.6.readonly', true)
+                ->where('definition.fields.2.max', '999999.99')
+                ->where('definition.fields.5.max', '999999.99'));
     }
 
     public function test_contract_rejects_amounts_above_the_digit_limits(): void
@@ -230,7 +333,7 @@ class DormitoryManagementTest extends TestCase
             ->post(route('dormitory.contracts.store'), [
                 'student_id' => $student->id,
                 'bed_slot_id' => $slot->id,
-                'monthly_rate' => 100,
+                'monthly_rate' => 1000000,
                 'contract_start' => '2026-11-01',
                 'contract_end' => '2027-05-31',
                 'security_deposit' => 1000000,
@@ -238,11 +341,82 @@ class DormitoryManagementTest extends TestCase
             ])
             ->assertRedirect(route('dormitory.contracts.index'))
             ->assertSessionHasErrors([
-                'monthly_rate' => 'The monthly rate cannot exceed ₱99.',
-                'security_deposit' => 'The security deposit cannot exceed ₱999999.',
+                'monthly_rate' => 'The monthly rate must have at most 6 digits and up to 2 decimal places.',
+                'security_deposit' => 'The security deposit must have at most 6 digits and up to 2 decimal places.',
             ]);
 
         $this->assertDatabaseCount('dorm_contracts', 0);
+    }
+
+    public function test_contract_accepts_amounts_with_six_digits_and_two_decimal_places(): void
+    {
+        $student = Student::factory()->create();
+        $slot = BedSlot::factory()->create();
+
+        $this->post(route('dormitory.contracts.store'), [
+            'student_id' => $student->id,
+            'bed_slot_id' => $slot->id,
+            'monthly_rate' => '999999.99',
+            'contract_start' => '2026-11-01',
+            'contract_end' => '2027-05-31',
+            'security_deposit' => '999999.99',
+            'lease_status' => 'Pending',
+        ])->assertRedirect(route('dormitory.contracts.index'));
+
+        $this->assertDatabaseHas('dorm_contracts', [
+            'student_id' => $student->id,
+            'monthly_rate' => '999999.99',
+            'security_deposit' => '999999.99',
+            'total_paid' => '1999999.98',
+        ]);
+    }
+
+    public function test_contract_rejects_amounts_with_more_than_two_decimal_places(): void
+    {
+        $student = Student::factory()->create();
+        $slot = BedSlot::factory()->create();
+
+        $this->from(route('dormitory.contracts.index'))
+            ->post(route('dormitory.contracts.store'), [
+                'student_id' => $student->id,
+                'bed_slot_id' => $slot->id,
+                'monthly_rate' => '123.456',
+                'contract_start' => '2026-11-01',
+                'contract_end' => '2027-05-31',
+                'security_deposit' => '2500.00',
+                'lease_status' => 'Pending',
+            ])
+            ->assertRedirect(route('dormitory.contracts.index'))
+            ->assertSessionHasErrors([
+                'monthly_rate' => 'The monthly rate must have at most 6 digits and up to 2 decimal places.',
+            ]);
+
+        $this->assertDatabaseCount('dorm_contracts', 0);
+    }
+
+    public function test_contract_update_rejects_amounts_above_six_digits(): void
+    {
+        $contract = DormContract::factory()->create();
+
+        $this->from(route('dormitory.contracts.index'))
+            ->put(route('dormitory.contracts.update', ['contract' => $contract->id]), [
+                'student_id' => $contract->student_id,
+                'bed_slot_id' => $contract->bed_slot_id,
+                'monthly_rate' => '1000000',
+                'contract_start' => '2026-11-01',
+                'contract_end' => '2027-05-31',
+                'security_deposit' => '2500.00',
+                'lease_status' => 'Pending',
+            ])
+            ->assertRedirect(route('dormitory.contracts.index'))
+            ->assertSessionHasErrors([
+                'monthly_rate' => 'The monthly rate must have at most 6 digits and up to 2 decimal places.',
+            ]);
+
+        $this->assertDatabaseHas('dorm_contracts', [
+            'id' => $contract->id,
+            'monthly_rate' => $contract->monthly_rate,
+        ]);
     }
 
     public function test_active_contract_lifecycle_synchronizes_bed_occupancy(): void

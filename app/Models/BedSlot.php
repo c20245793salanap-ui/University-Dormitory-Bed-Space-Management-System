@@ -19,6 +19,13 @@ class BedSlot extends Model
         'status',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'archived_at' => 'datetime',
+        ];
+    }
+
     public function dormRoom(): BelongsTo
     {
         return $this->belongsTo(DormRoom::class);

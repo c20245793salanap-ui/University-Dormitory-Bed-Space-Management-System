@@ -42,8 +42,12 @@ Route::middleware('auth')->group(function (): void {
 
 Route::middleware(['auth', 'admin'])->group(function (): void {
     Route::resource('students', StudentController::class)
-        ->except(['show'])
+        ->except(['show', 'destroy'])
         ->names('dormitory.students');
+    Route::post('students/{student}/archive', [StudentController::class, 'archive'])
+        ->name('dormitory.students.archive');
+    Route::post('students/{student}/restore', [StudentController::class, 'restore'])
+        ->name('dormitory.students.restore');
     Route::resource('buildings', DormBuildingController::class)
         ->except(['show'])
         ->parameters(['buildings' => 'building'])

@@ -1,16 +1,17 @@
 import '../css/app.css';
 import { createInertiaApp } from '@inertiajs/react';
+import type { ResolvedComponent } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
-import type { ComponentType } from 'react';
+
+const pages = import.meta.glob<{ default: ResolvedComponent }>('./Pages/**/*.tsx');
 
 createInertiaApp({
-    resolve: (name) => {
-        const pages = import.meta.glob('./Pages/**/*.tsx', { eager: true });
-        const page = pages[`./Pages/${name}.tsx`] as { default: ComponentType } | undefined;
+    resolve: async (name) => {
+        const page = pages[`./Pages/${name}.tsx`];
         if (!page) {
             throw new Error(`Inertia page not found: ${name}`);
         }
-        return page;
+        return (await page()).default;
     },
     setup({ el, App, props }) {
         if (!el) {

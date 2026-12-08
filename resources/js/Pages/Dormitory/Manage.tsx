@@ -16,6 +16,7 @@ type Column = { label: string; value: string };
 
 type Props = {
     resource: string;
+    archived: boolean;
     definition: {
         title: string;
         singular: string;
@@ -66,8 +67,20 @@ export default function Manage(props: Props) {
     useEffect(() => setValues(initialValues), [initialValues]);
 
     const updateValue = (name: string, value: unknown) => {
+        if (
+            (name === 'monthly_rate' || name === 'security_deposit')
+            && String(value) !== ''
+            && !/^\d{1,6}(?:\.\d{0,2})?$/.test(String(value))
+        ) {
+            return;
+        }
+
+        const sanitizedValue = name === 'student_name' && typeof value === 'string'
+            ? value.replace(/[^\p{L}\s]/gu, '')
+            : value;
+
         setValues((current) => {
-            const next = { ...current, [name]: value };
+            const next = { ...current, [name]: sanitizedValue };
             if (name === 'monthly_rate' || name === 'security_deposit') {
                 const monthly = Number.parseFloat(String(next.monthly_rate ?? '')) || 0;
                 const deposit = Number.parseFloat(String(next.security_deposit ?? '')) || 0;
@@ -94,10 +107,17 @@ export default function Manage(props: Props) {
             <DormitoryLayout>
                 <div className="manage-intro">
                     <div><p className="page-kicker">DORMITORY RECORDS</p><h2>{props.definition.title}</h2></div>
-                    <span className="record-count">{props.records.total} {props.records.total === 1 ? 'record' : 'records'}</span>
+                    <div className="manage-intro-actions">
+                        {props.resource === 'students' && (
+                            <Link className="text-link" href={props.archived ? routePrefix : `${routePrefix}?archived=1`}>
+                                {props.archived ? 'View active students' : 'View archive'}
+                            </Link>
+                        )}
+                        <span className="record-count">{props.records.total} {props.records.total === 1 ? 'record' : 'records'}</span>
+                    </div>
                 </div>
-                <div className="manage-layout">
-                    <section className="panel form-panel">
+                <div className={`manage-layout${props.resource === 'students' && props.archived ? ' manage-layout-archive' : ''}`}>
+                    {!(props.resource === 'students' && props.archived) && <section className="panel form-panel">
                         <div className="panel-heading">
                             <h2>{props.editing ? `Edit ${props.definition.singular}` : `Add ${props.definition.singular}`}</h2>
                             {props.editing && <Link href={routePrefix} aria-label="Cancel editing">×</Link>}
@@ -138,13 +158,19 @@ export default function Manage(props: Props) {
                                 {props.editing ? 'Save changes' : `Add ${props.definition.singular}`}
                             </button>
                         </form>
-                    </section>
+                    </section>}
                     <section className="panel table-panel">
                         <div className="table-scroll">
                             <table>
                                 <thead><tr>{props.definition.columns.map((column) => <th key={column.value}>{column.label}</th>)}<th>Actions</th></tr></thead>
                                 <tbody>
-                                    {props.records.data.map((entry) => (
+                                    {props.resource === 'students' && props.archived && props.records.data.length === 0 ? (
+                                        <tr>
+                                            <td className="table-empty" colSpan={props.definition.columns.length + 1}>
+                                                No archived students yet.
+                                            </td>
+                                        </tr>
+                                    ) : props.records.data.map((entry) => (
                                         <tr key={String(entry.id)}>
                                             {props.definition.columns.map((column) => {
                                                 const cell = getValue(entry, column.value);
@@ -153,10 +179,29 @@ export default function Manage(props: Props) {
                                             })}
                                             <td>
                                                 <div className="row-actions">
-                                                    <Link className="edit-link" href={`${routePrefix}/${String(entry.id)}/edit`}>Edit</Link>
-                                                    <button className="delete-link" type="button" onClick={() => {
-                                                        if (window.confirm('Delete this record?')) router.delete(`${routePrefix}/${String(entry.id)}`);
-                                                    }}>Delete</button>
+                                                    {props.resource === 'students' ? (
+                                                        props.archived ? (
+                                                            <button className="restore-link" type="button" onClick={() => router.post(`${routePrefix}/${String(entry.id)}/restore`)}>
+                                                                Restore
+                                                            </button>
+                                                        ) : (
+                                                            <>
+                                                                <Link className="edit-link" href={`${routePrefix}/${String(entry.id)}/edit`}>Edit</Link>
+                                                                <button className="archive-link" type="button" onClick={() => {
+                                                                    if (window.confirm('Archive this student? The record and contract history will be kept.')) {
+                                                                        router.post(`${routePrefix}/${String(entry.id)}/archive`);
+                                                                    }
+                                                                }}>Archive</button>
+                                                            </>
+                                                        )
+                                                    ) : (
+                                                        <>
+                                                            <Link className="edit-link" href={`${routePrefix}/${String(entry.id)}/edit`}>Edit</Link>
+                                                            <button className="delete-link" type="button" onClick={() => {
+                                                                if (window.confirm('Delete this record?')) router.delete(`${routePrefix}/${String(entry.id)}`);
+                                                            }}>Delete</button>
+                                                        </>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>

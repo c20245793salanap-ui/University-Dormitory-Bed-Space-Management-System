@@ -6,9 +6,10 @@ type Props = {
     heading: string;
     description: string;
     children: ReactNode;
+    className?: string;
 };
 
-export default function AuthLayout({ title, heading, description, children }: Props) {
+export default function AuthLayout({ title, heading, description, children, className }: Props) {
     const { flash } = usePage().props as unknown as {
         flash: { status?: string };
     };
@@ -28,7 +29,7 @@ export default function AuthLayout({ title, heading, description, children }: Pr
     };
 
     return (
-        <main className="auth-page">
+        <main className={`auth-page ${className ?? ''}`}>
             <section className="auth-card">
                 <div className="auth-theme-control">
                     <button className="theme-toggle" type="button" onClick={toggleTheme}>

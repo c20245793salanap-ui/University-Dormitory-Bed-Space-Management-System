@@ -16,6 +16,13 @@ class DormBuilding extends Model
         'building_name',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'archived_at' => 'datetime',
+        ];
+    }
+
     public function rooms(): HasMany
     {
         return $this->hasMany(DormRoom::class);

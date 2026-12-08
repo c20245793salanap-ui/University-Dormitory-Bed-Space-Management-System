@@ -26,6 +26,7 @@ class DormContract extends Model
     protected function casts(): array
     {
         return [
+            'archived_at' => 'datetime',
             'monthly_rate' => 'decimal:2',
             'contract_start' => 'date',
             'contract_end' => 'date',

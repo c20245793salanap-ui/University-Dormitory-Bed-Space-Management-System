@@ -23,7 +23,7 @@ export default function Login() {
     return (
         <>
             <Head title="Sign in" />
-            <AuthLayout title="Sign in" heading="Welcome back" description="Sign in to manage university housing.">
+            <AuthLayout className="auth-page-login" title="Sign in" heading="Welcome back" description="Sign in to manage university housing.">
                 {errors.email && <div className="alert alert-error" role="alert">{errors.email}</div>}
                 <form className="auth-form" method="POST" onSubmit={submit}>
                     <label className="auth-field">

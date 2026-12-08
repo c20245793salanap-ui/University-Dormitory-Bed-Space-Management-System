@@ -18,6 +18,13 @@ class DormRoom extends Model
         'room_number',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'archived_at' => 'datetime',
+        ];
+    }
+
     public function dormBuilding(): BelongsTo
     {
         return $this->belongsTo(DormBuilding::class);

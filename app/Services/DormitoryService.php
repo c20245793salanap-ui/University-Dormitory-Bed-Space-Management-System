@@ -8,6 +8,7 @@ use App\Models\DormContract;
 use App\Models\DormRoom;
 use App\Models\Student;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -16,20 +17,24 @@ class DormitoryService
 {
     public function dashboardData(): array
     {
-        $totalBeds = BedSlot::query()->count();
-        $occupiedBeds = BedSlot::query()->where('status', 'Occupied')->count();
+        $totalBeds = $this->visibleResourceQuery('bed-slots')->count();
+        $occupiedBeds = $this->visibleResourceQuery('bed-slots')
+            ->where('status', 'Occupied')
+            ->count();
 
         return [
-            'buildingCount' => DormBuilding::query()->count(),
-            'roomCount' => DormRoom::query()->count(),
-            'studentCount' => Student::query()->count(),
+            'buildingCount' => $this->visibleResourceQuery('buildings')->count(),
+            'roomCount' => $this->visibleResourceQuery('rooms')->count(),
+            'studentCount' => Student::query()->whereNull('archived_at')->count(),
             'totalBeds' => $totalBeds,
             'occupiedBeds' => $occupiedBeds,
             'availableBeds' => $totalBeds - $occupiedBeds,
             'occupancyRate' => $totalBeds === 0 ? 0 : (int) round($occupiedBeds / $totalBeds * 100),
-            'activeContracts' => DormContract::query()->where('lease_status', 'Active')->count(),
-            'totalPaid' => DormContract::query()->sum('total_paid'),
-            'recentContracts' => DormContract::query()
+            'activeContracts' => $this->visibleResourceQuery('contracts')
+                ->where('lease_status', 'Active')
+                ->count(),
+            'totalPaid' => $this->visibleResourceQuery('contracts')->sum('total_paid'),
+            'recentContracts' => $this->visibleResourceQuery('contracts')
                 ->with(['student', 'bedSlot.dormRoom.dormBuilding'])
                 ->latest()
                 ->take(5)
@@ -40,20 +45,20 @@ class DormitoryService
     /**
      * @return array<string, mixed>
      */
-    public function managementData(string $resource, ?int $record = null, string $search = ''): array
+    public function managementData(string $resource, ?int $record = null, string $search = '', bool $archived = false): array
     {
         $definition = $this->resourceDefinition($resource);
-        $model = $definition['model'];
         $search = trim(strip_tags($search));
-        $editing = $record === null ? null : $model::query()->findOrFail($record);
+        $editingQuery = $this->visibleResourceQuery($resource);
+        $editing = $record === null ? null : $editingQuery->findOrFail($record);
         if ($editing instanceof DormContract) {
             $contract = $editing;
             $editing = $editing->toArray();
             $editing['contract_start'] = $contract->contract_start?->toDateString();
             $editing['contract_end'] = $contract->contract_end?->toDateString();
         }
-        $records = $model::query()
-            ->with($definition['with'])
+        $recordsQuery = $this->visibleResourceQuery($resource, $archived)->with($definition['with']);
+        $records = $recordsQuery
             ->when($search !== '', function ($query) use ($definition, $search): void {
                 $query->where(function ($query) use ($definition, $search): void {
                     foreach ($definition['searchable'] as $column) {
@@ -71,6 +76,7 @@ class DormitoryService
             'records' => $records,
             'editing' => $editing,
             'search' => $search,
+            'archived' => $archived,
             'formOptions' => $this->formOptions($resource),
         ];
     }
@@ -82,12 +88,19 @@ class DormitoryService
         $data = $this->calculateContractTotalPaid($resource, $data);
 
         return DB::transaction(function () use ($model, $resource, $data): Model {
+            $this->ensureActiveRelationships($resource, $data);
             $bedSlot = null;
 
             if ($resource === 'contracts') {
-                $bedSlot = BedSlot::query()
+                $bedSlot = $this->visibleResourceQuery('bed-slots')
                     ->lockForUpdate()
-                    ->findOrFail((int) $data['bed_slot_id']);
+                    ->whereKey((int) $data['bed_slot_id'])
+                    ->first();
+                if (! $bedSlot instanceof BedSlot) {
+                    throw ValidationException::withMessages([
+                        'bed_slot_id' => 'Choose an active bed slot.',
+                    ]);
+                }
                 $this->ensureVacantBedSlot($bedSlot);
             }
 
@@ -101,6 +114,59 @@ class DormitoryService
         });
     }
 
+    public function archive(string $resource, int $record): bool
+    {
+        return DB::transaction(function () use ($resource, $record): bool {
+            $entry = $this->visibleResourceQuery($resource)
+                ->lockForUpdate()
+                ->findOrFail($record);
+
+            if (
+                in_array($resource, ['buildings', 'rooms', 'bed-slots'], true)
+                && $this->hasOccupiedOrActiveBedSlots($resource, $record)
+            ) {
+                return false;
+            }
+
+            $entry->archived_at = now();
+            $entry->save();
+            if ($entry instanceof DormContract && $entry->lease_status === 'Active') {
+                $this->syncBedSlotStatus($entry->bed_slot_id);
+            }
+
+            return true;
+        });
+    }
+
+    public function restore(string $resource, int $record): bool
+    {
+        return DB::transaction(function () use ($resource, $record): bool {
+            $entry = $this->visibleResourceQuery($resource, archived: true)
+                ->lockForUpdate()
+                ->findOrFail($record);
+
+            if ($entry instanceof DormContract && $entry->lease_status === 'Active') {
+                $bedSlot = $this->visibleResourceQuery('bed-slots')
+                    ->lockForUpdate()
+                    ->whereKey($entry->bed_slot_id)
+                    ->first();
+
+                if (! $bedSlot instanceof BedSlot || ! $this->isVacantBedSlot($bedSlot, $entry->id)) {
+                    return false;
+                }
+            }
+
+            $entry->archived_at = null;
+            $entry->save();
+
+            if ($entry instanceof DormContract && $entry->lease_status === 'Active') {
+                $this->syncBedSlotStatus($entry->bed_slot_id);
+            }
+
+            return true;
+        });
+    }
+
     public function update(string $resource, int $record, array $data): Model
     {
         $model = $this->resourceDefinition($resource)['model'];
@@ -108,7 +174,10 @@ class DormitoryService
         $data = $this->calculateContractTotalPaid($resource, $data);
 
         return DB::transaction(function () use ($model, $resource, $record, $data): Model {
-            $entry = $model::query()->findOrFail($record);
+            $entry = $this->visibleResourceQuery($resource)
+                ->lockForUpdate()
+                ->findOrFail($record);
+            $this->ensureActiveRelationships($resource, $data);
             $previousBedSlotId = $entry instanceof DormContract ? $entry->bed_slot_id : null;
             $wasActive = $entry instanceof DormContract && $entry->lease_status === 'Active';
 
@@ -117,9 +186,15 @@ class DormitoryService
                 $isSameActiveSlot = $wasActive && $targetBedSlotId === $previousBedSlotId;
 
                 if (! $isSameActiveSlot) {
-                    $bedSlot = BedSlot::query()
+                    $bedSlot = $this->visibleResourceQuery('bed-slots')
                         ->lockForUpdate()
-                        ->findOrFail($targetBedSlotId);
+                        ->whereKey($targetBedSlotId)
+                        ->first();
+                    if (! $bedSlot instanceof BedSlot) {
+                        throw ValidationException::withMessages([
+                            'bed_slot_id' => 'Choose an active bed slot.',
+                        ]);
+                    }
                     $this->ensureVacantBedSlot($bedSlot, $entry->id);
                 }
             }
@@ -140,33 +215,11 @@ class DormitoryService
         });
     }
 
-    public function delete(string $resource, int $record): bool
-    {
-        $model = $this->resourceDefinition($resource)['model'];
-
-        return DB::transaction(function () use ($model, $resource, $record): bool {
-            if ($this->hasDependentRecords($resource, $record)) {
-                return false;
-            }
-
-            $entry = $model::query()->findOrFail($record);
-            $activeBedSlotId = $entry instanceof DormContract && $entry->lease_status === 'Active'
-                ? $entry->bed_slot_id
-                : null;
-            $entry->delete();
-
-            if ($activeBedSlotId !== null) {
-                $this->syncBedSlotStatus($activeBedSlotId);
-            }
-
-            return true;
-        });
-    }
-
     private function syncBedSlotStatus(int $bedSlotId): void
     {
         $hasActiveContract = DormContract::query()
             ->where('bed_slot_id', $bedSlotId)
+            ->whereNull('archived_at')
             ->where('lease_status', 'Active')
             ->exists();
 
@@ -177,28 +230,124 @@ class DormitoryService
 
     private function ensureVacantBedSlot(BedSlot $bedSlot, ?int $exceptContractId = null): void
     {
-        $hasActiveContract = DormContract::query()
-            ->where('bed_slot_id', $bedSlot->id)
-            ->where('lease_status', 'Active')
-            ->when($exceptContractId !== null, fn ($query) => $query->whereKeyNot($exceptContractId))
-            ->exists();
-
-        if ($bedSlot->status !== 'Vacant' || $hasActiveContract) {
+        if (! $this->isVacantBedSlot($bedSlot, $exceptContractId)) {
             throw ValidationException::withMessages([
                 'bed_slot_id' => 'This bed slot is no longer vacant. Choose an available bed slot.',
             ]);
         }
     }
 
-    private function hasDependentRecords(string $resource, int $record): bool
+    private function isVacantBedSlot(BedSlot $bedSlot, ?int $exceptContractId = null): bool
     {
+        $hasActiveContract = DormContract::query()
+            ->where('bed_slot_id', $bedSlot->id)
+            ->whereNull('archived_at')
+            ->where('lease_status', 'Active')
+            ->when($exceptContractId !== null, fn ($query) => $query->whereKeyNot($exceptContractId))
+            ->exists();
+
+        return $bedSlot->status === 'Vacant' && ! $hasActiveContract;
+    }
+
+    private function visibleResourceQuery(string $resource, bool $archived = false): Builder
+    {
+        $model = $this->resourceDefinition($resource)['model'];
+        $query = $model::query();
+        $archived
+            ? $query->whereNotNull('archived_at')
+            : $query->whereNull('archived_at');
+
         return match ($resource) {
-            'students' => DormContract::query()->where('student_id', $record)->exists(),
-            'buildings' => DormRoom::query()->where('dorm_building_id', $record)->exists(),
-            'rooms' => BedSlot::query()->where('dorm_room_id', $record)->exists(),
-            'bed-slots' => DormContract::query()->where('bed_slot_id', $record)->exists(),
-            default => false,
+            'rooms' => $query->whereHas(
+                'dormBuilding',
+                fn (Builder $buildingQuery) => $buildingQuery->whereNull('archived_at'),
+            ),
+            'bed-slots' => $query->whereHas('dormRoom', function (Builder $roomQuery): void {
+                $roomQuery->whereNull('archived_at')
+                    ->whereHas(
+                        'dormBuilding',
+                        fn (Builder $buildingQuery) => $buildingQuery->whereNull('archived_at'),
+                    );
+            }),
+            'contracts' => $query->whereHas('bedSlot', function (Builder $bedSlotQuery): void {
+                $bedSlotQuery->whereNull('archived_at')
+                    ->whereHas('dormRoom', function (Builder $roomQuery): void {
+                        $roomQuery->whereNull('archived_at')
+                            ->whereHas(
+                                'dormBuilding',
+                                fn (Builder $buildingQuery) => $buildingQuery->whereNull('archived_at'),
+                            );
+                    });
+            }),
+            default => $query,
         };
+    }
+
+    private function ensureActiveRelationships(string $resource, array $data): void
+    {
+        $relatedResource = match ($resource) {
+            'rooms' => 'buildings',
+            'bed-slots' => 'rooms',
+            'contracts' => 'students',
+            default => null,
+        };
+        $foreignKey = match ($resource) {
+            'rooms' => 'dorm_building_id',
+            'bed-slots' => 'dorm_room_id',
+            'contracts' => 'student_id',
+            default => null,
+        };
+        $relatedLabel = match ($resource) {
+            'rooms' => 'building',
+            'bed-slots' => 'room',
+            'contracts' => 'student',
+            default => null,
+        };
+
+        if (
+            $relatedResource !== null
+            && $foreignKey !== null
+            && $relatedLabel !== null
+            && ! $this->visibleResourceQuery($relatedResource)
+                ->whereKey((int) $data[$foreignKey])
+                ->exists()
+        ) {
+            throw ValidationException::withMessages([
+                $foreignKey => 'Choose an active '.$relatedLabel.'.',
+            ]);
+        }
+    }
+
+    private function hasOccupiedOrActiveBedSlots(string $resource, int $record): bool
+    {
+        $bedSlots = BedSlot::query()->where('status', 'Occupied');
+        $activeContracts = DormContract::query()
+            ->whereNull('archived_at')
+            ->where('lease_status', 'Active');
+
+        if ($resource === 'buildings') {
+            $bedSlots->whereHas(
+                'dormRoom',
+                fn (Builder $roomQuery) => $roomQuery->where('dorm_building_id', $record),
+            );
+            $activeContracts->whereHas(
+                    'bedSlot.dormRoom',
+                    fn (Builder $roomQuery) => $roomQuery->where('dorm_building_id', $record),
+            );
+        } elseif ($resource === 'rooms') {
+            $bedSlots->where('dorm_room_id', $record);
+            $activeContracts->whereHas(
+                'bedSlot',
+                fn (Builder $bedSlotQuery) => $bedSlotQuery->where('dorm_room_id', $record),
+            );
+        } elseif ($resource === 'bed-slots') {
+            $bedSlots->whereKey($record);
+            $activeContracts->where('bed_slot_id', $record);
+        } else {
+            return false;
+        }
+
+        return $bedSlots->exists() || $activeContracts->exists();
     }
 
     /**
@@ -209,12 +358,13 @@ class DormitoryService
         return match ($resource) {
             'rooms' => [
                 'dorm_building_id' => DormBuilding::query()
+                    ->whereNull('archived_at')
                     ->orderBy('building_name')
                     ->pluck('building_name', 'id')
                     ->all(),
             ],
             'bed-slots' => [
-                'dorm_room_id' => DormRoom::query()
+                'dorm_room_id' => $this->visibleResourceQuery('rooms')
                     ->with('dormBuilding')
                     ->orderBy('room_number')
                     ->get()
@@ -225,14 +375,14 @@ class DormitoryService
                 'status' => ['Vacant' => 'Vacant', 'Occupied' => 'Occupied'],
             ],
             'contracts' => [
-                'student_id' => Student::query()
+                'student_id' => $this->visibleResourceQuery('students')
                     ->orderBy('student_name')
                     ->get()
                     ->mapWithKeys(fn (Student $student): array => [
                         $student->id => $student->student_name.' ('.$student->student_id.')',
                     ])
                     ->all(),
-                'bed_slot_id' => BedSlot::query()
+                'bed_slot_id' => $this->visibleResourceQuery('bed-slots')
                     ->with('dormRoom.dormBuilding')
                     ->orderBy('bed_slot')
                     ->get()
@@ -253,7 +403,7 @@ class DormitoryService
      *     title: string,
      *     singular: string,
      *     model: class-string<Model>,
-     *     fields: array<int, array{name: string, label: string, type: string, step?: string, readonly?: bool}>,
+     *     fields: array<int, array{name: string, label: string, type: string, step?: string, min?: string, max?: string, readonly?: bool}>,
      *     columns: array<int, array{label: string, value: string}>,
      *     searchable: array<int, string>,
      *     with: array<int, string>,
@@ -340,10 +490,10 @@ class DormitoryService
                 'fields' => [
                     ['name' => 'student_id', 'label' => 'Student', 'type' => 'select'],
                     ['name' => 'bed_slot_id', 'label' => 'Bed slot', 'type' => 'select'],
-                    ['name' => 'monthly_rate', 'label' => 'Monthly rate (₱)', 'type' => 'number', 'step' => '0.01', 'min' => '0', 'max' => '99'],
+                    ['name' => 'monthly_rate', 'label' => 'Monthly rate (₱)', 'type' => 'number', 'step' => '0.01', 'min' => '0', 'max' => '999999.99'],
                     ['name' => 'contract_start', 'label' => 'Contract start', 'type' => 'date'],
                     ['name' => 'contract_end', 'label' => 'Contract end', 'type' => 'date'],
-                    ['name' => 'security_deposit', 'label' => 'Security deposit (₱)', 'type' => 'number', 'step' => '0.01', 'min' => '0', 'max' => '999999'],
+                    ['name' => 'security_deposit', 'label' => 'Security deposit (₱)', 'type' => 'number', 'step' => '0.01', 'min' => '0', 'max' => '999999.99'],
                     ['name' => 'total_paid', 'label' => 'Total paid (₱)', 'type' => 'number', 'step' => '0.01', 'readonly' => true],
                     ['name' => 'lease_status', 'label' => 'Lease status', 'type' => 'select'],
                 ],

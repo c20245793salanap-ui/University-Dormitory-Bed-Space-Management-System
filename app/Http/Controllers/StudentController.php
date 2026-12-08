@@ -19,6 +19,7 @@ class StudentController extends Controller
         return Inertia::render('Dormitory/Manage', $this->service->managementData(
             'students',
             search: $request->query('search', ''),
+            archived: $request->boolean('archived'),
         ));
     }
 
@@ -46,12 +47,18 @@ class StudentController extends Controller
         return to_route('dormitory.students.index')->with('success', 'Student updated successfully.');
     }
 
-    public function destroy(int $student): RedirectResponse
+    public function archive(int $student): RedirectResponse
     {
-        if (! $this->service->delete('students', $student)) {
-            return back()->with('error', 'This student has contracts and cannot be deleted yet.');
-        }
+        $this->service->archiveStudent($student);
 
-        return to_route('dormitory.students.index')->with('success', 'Student deleted successfully.');
+        return to_route('dormitory.students.index')->with('success', 'Student archived successfully.');
+    }
+
+    public function restore(int $student): RedirectResponse
+    {
+        $this->service->restoreStudent($student);
+
+        return to_route('dormitory.students.index', ['archived' => 1])
+            ->with('success', 'Student restored successfully.');
     }
 }

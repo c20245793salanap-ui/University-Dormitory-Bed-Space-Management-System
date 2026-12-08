@@ -17,6 +17,13 @@ class Student extends Model
         'student_name',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'archived_at' => 'datetime',
+        ];
+    }
+
     public function contracts(): HasMany
     {
         return $this->hasMany(DormContract::class);
