@@ -7,8 +7,8 @@ use App\Models\DormBuilding;
 use App\Models\DormContract;
 use App\Models\DormRoom;
 use App\Models\Student;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -173,7 +173,7 @@ class DormitoryService
         $data = $this->sanitize($data);
         $data = $this->calculateContractTotalPaid($resource, $data);
 
-        return DB::transaction(function () use ($model, $resource, $record, $data): Model {
+        return DB::transaction(function () use ($resource, $record, $data): Model {
             $entry = $this->visibleResourceQuery($resource)
                 ->lockForUpdate()
                 ->findOrFail($record);
@@ -331,8 +331,8 @@ class DormitoryService
                 fn (Builder $roomQuery) => $roomQuery->where('dorm_building_id', $record),
             );
             $activeContracts->whereHas(
-                    'bedSlot.dormRoom',
-                    fn (Builder $roomQuery) => $roomQuery->where('dorm_building_id', $record),
+                'bedSlot.dormRoom',
+                fn (Builder $roomQuery) => $roomQuery->where('dorm_building_id', $record),
             );
         } elseif ($resource === 'rooms') {
             $bedSlots->where('dorm_room_id', $record);
@@ -455,7 +455,7 @@ class DormitoryService
                     ['name' => 'room_number', 'label' => 'Room number', 'type' => 'text'],
                 ],
                 'columns' => [
-                    ['label' => 'Building', 'value' => 'dormBuilding.building_name'],
+                    ['label' => 'Building', 'value' => 'dorm_building.building_name'],
                     ['label' => 'Room number', 'value' => 'room_number'],
                 ],
                 'searchable' => ['room_number'],
@@ -473,8 +473,8 @@ class DormitoryService
                     ['name' => 'status', 'label' => 'Status', 'type' => 'select'],
                 ],
                 'columns' => [
-                    ['label' => 'Building', 'value' => 'dormRoom.dormBuilding.building_name'],
-                    ['label' => 'Room', 'value' => 'dormRoom.room_number'],
+                    ['label' => 'Building', 'value' => 'dorm_room.dorm_building.building_name'],
+                    ['label' => 'Room', 'value' => 'dorm_room.room_number'],
                     ['label' => 'Bed slot', 'value' => 'bed_slot'],
                     ['label' => 'Status', 'value' => 'status'],
                 ],
@@ -499,8 +499,8 @@ class DormitoryService
                 ],
                 'columns' => [
                     ['label' => 'Student', 'value' => 'student.student_name'],
-                    ['label' => 'Room', 'value' => 'bedSlot.dormRoom.room_number'],
-                    ['label' => 'Bed', 'value' => 'bedSlot.bed_slot'],
+                    ['label' => 'Room', 'value' => 'bed_slot.dorm_room.room_number'],
+                    ['label' => 'Bed', 'value' => 'bed_slot.bed_slot'],
                     ['label' => 'Monthly rate (₱)', 'value' => 'monthly_rate'],
                     ['label' => 'Security deposit (₱)', 'value' => 'security_deposit'],
                     ['label' => 'Total paid (₱)', 'value' => 'total_paid'],

@@ -19,6 +19,7 @@ class DormContractController extends Controller
         return Inertia::render('Dormitory/Manage', $this->service->managementData(
             'contracts',
             search: $request->query('search', ''),
+            archived: $request->boolean('archived'),
         ));
     }
 
@@ -46,12 +47,20 @@ class DormContractController extends Controller
         return to_route('dormitory.contracts.index')->with('success', 'Contract updated successfully.');
     }
 
-    public function destroy(int $contract): RedirectResponse
+    public function archive(int $contract): RedirectResponse
     {
-        if (! $this->service->delete('contracts', $contract)) {
-            return back()->with('error', 'This contract cannot be deleted while it is linked to other records.');
+        $this->service->archive('contracts', $contract);
+
+        return to_route('dormitory.contracts.index')->with('success', 'Contract archived successfully.');
+    }
+
+    public function restore(int $contract): RedirectResponse
+    {
+        if (! $this->service->restore('contracts', $contract)) {
+            return back()->with('error', 'This active contract cannot be restored because its bed is occupied or archived.');
         }
 
-        return to_route('dormitory.contracts.index')->with('success', 'Contract deleted successfully.');
+        return to_route('dormitory.contracts.index', ['archived' => 1])
+            ->with('success', 'Contract restored successfully.');
     }
 }

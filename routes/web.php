@@ -49,19 +49,35 @@ Route::middleware(['auth', 'admin'])->group(function (): void {
     Route::post('students/{student}/restore', [StudentController::class, 'restore'])
         ->name('dormitory.students.restore');
     Route::resource('buildings', DormBuildingController::class)
-        ->except(['show'])
+        ->except(['show', 'destroy'])
         ->parameters(['buildings' => 'building'])
         ->names('dormitory.buildings');
+    Route::post('buildings/{building}/archive', [DormBuildingController::class, 'archive'])
+        ->name('dormitory.buildings.archive');
+    Route::post('buildings/{building}/restore', [DormBuildingController::class, 'restore'])
+        ->name('dormitory.buildings.restore');
     Route::resource('rooms', DormRoomController::class)
-        ->except(['show'])
+        ->except(['show', 'destroy'])
         ->parameters(['rooms' => 'room'])
         ->names('dormitory.rooms');
+    Route::post('rooms/{room}/archive', [DormRoomController::class, 'archive'])
+        ->name('dormitory.rooms.archive');
+    Route::post('rooms/{room}/restore', [DormRoomController::class, 'restore'])
+        ->name('dormitory.rooms.restore');
     Route::resource('bed-slots', BedSlotController::class)
-        ->except(['show'])
+        ->except(['show', 'destroy'])
         ->parameters(['bed-slots' => 'bedSlot'])
         ->names('dormitory.bed-slots');
+    Route::post('bed-slots/{bedSlot}/archive', [BedSlotController::class, 'archive'])
+        ->name('dormitory.bed-slots.archive');
+    Route::post('bed-slots/{bedSlot}/restore', [BedSlotController::class, 'restore'])
+        ->name('dormitory.bed-slots.restore');
     Route::resource('contracts', DormContractController::class)
-        ->except(['show'])
+        ->except(['show', 'destroy'])
         ->parameters(['contracts' => 'contract'])
         ->names('dormitory.contracts');
+    Route::post('contracts/{contract}/archive', [DormContractController::class, 'archive'])
+        ->name('dormitory.contracts.archive');
+    Route::post('contracts/{contract}/restore', [DormContractController::class, 'restore'])
+        ->name('dormitory.contracts.restore');
 });

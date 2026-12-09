@@ -39,7 +39,7 @@ return new class extends Migration
         }
 
         foreach ($tableNames as $tableName) {
-            if (Schema::hasColumn($tableName, 'archived_at')) {
+            if (Schema::hasTable($tableName) && Schema::hasColumn($tableName, 'archived_at')) {
                 Schema::table($tableName, function (Blueprint $table): void {
                     $table->dropColumn('archived_at');
                 });

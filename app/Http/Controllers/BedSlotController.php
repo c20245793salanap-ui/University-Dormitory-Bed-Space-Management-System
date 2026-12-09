@@ -19,6 +19,7 @@ class BedSlotController extends Controller
         return Inertia::render('Dormitory/Manage', $this->service->managementData(
             'bed-slots',
             search: $request->query('search', ''),
+            archived: $request->boolean('archived'),
         ));
     }
 
@@ -46,12 +47,20 @@ class BedSlotController extends Controller
         return to_route('dormitory.bed-slots.index')->with('success', 'Bed slot updated successfully.');
     }
 
-    public function destroy(int $bedSlot): RedirectResponse
+    public function archive(int $bedSlot): RedirectResponse
     {
-        if (! $this->service->delete('bed-slots', $bedSlot)) {
-            return back()->with('error', 'This bed slot has contracts and cannot be deleted yet.');
+        if (! $this->service->archive('bed-slots', $bedSlot)) {
+            return back()->with('error', 'Archive its active contracts and make sure the bed is vacant before archiving it.');
         }
 
-        return to_route('dormitory.bed-slots.index')->with('success', 'Bed slot deleted successfully.');
+        return to_route('dormitory.bed-slots.index')->with('success', 'Bed slot archived successfully.');
+    }
+
+    public function restore(int $bedSlot): RedirectResponse
+    {
+        $this->service->restore('bed-slots', $bedSlot);
+
+        return to_route('dormitory.bed-slots.index', ['archived' => 1])
+            ->with('success', 'Bed slot restored successfully.');
     }
 }

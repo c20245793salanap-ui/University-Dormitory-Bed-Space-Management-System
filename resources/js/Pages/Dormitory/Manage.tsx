@@ -100,6 +100,7 @@ export default function Manage(props: Props) {
     };
 
     const routePrefix = `/${props.definition.routePrefix.replace('dormitory.', '')}`;
+    const archiveRoute = (id: unknown) => `${routePrefix}/${String(id)}/${props.archived ? 'restore' : 'archive'}`;
 
     return (
         <>
@@ -108,16 +109,14 @@ export default function Manage(props: Props) {
                 <div className="manage-intro">
                     <div><p className="page-kicker">DORMITORY RECORDS</p><h2>{props.definition.title}</h2></div>
                     <div className="manage-intro-actions">
-                        {props.resource === 'students' && (
-                            <Link className="text-link" href={props.archived ? routePrefix : `${routePrefix}?archived=1`}>
-                                {props.archived ? 'View active students' : 'View archive'}
-                            </Link>
-                        )}
+                        <Link className="text-link" href={props.archived ? routePrefix : `${routePrefix}?archived=1`}>
+                            {props.archived ? 'View active records' : 'View archive'}
+                        </Link>
                         <span className="record-count">{props.records.total} {props.records.total === 1 ? 'record' : 'records'}</span>
                     </div>
                 </div>
-                <div className={`manage-layout${props.resource === 'students' && props.archived ? ' manage-layout-archive' : ''}`}>
-                    {!(props.resource === 'students' && props.archived) && <section className="panel form-panel">
+                <div className={`manage-layout${props.archived ? ' manage-layout-archive' : ''}`}>
+                    {!props.archived && <section className="panel form-panel">
                         <div className="panel-heading">
                             <h2>{props.editing ? `Edit ${props.definition.singular}` : `Add ${props.definition.singular}`}</h2>
                             {props.editing && <Link href={routePrefix} aria-label="Cancel editing">×</Link>}
@@ -162,12 +161,17 @@ export default function Manage(props: Props) {
                     <section className="panel table-panel">
                         <div className="table-scroll">
                             <table>
-                                <thead><tr>{props.definition.columns.map((column) => <th key={column.value}>{column.label}</th>)}<th>Actions</th></tr></thead>
+                                <thead>
+                                    <tr>
+                                        {props.definition.columns.map((column) => <th key={column.value}>{column.label}</th>)}
+                                        <th className="actions-heading">Actions</th>
+                                    </tr>
+                                </thead>
                                 <tbody>
-                                    {props.resource === 'students' && props.archived && props.records.data.length === 0 ? (
+                                    {props.archived && props.records.data.length === 0 ? (
                                         <tr>
                                             <td className="table-empty" colSpan={props.definition.columns.length + 1}>
-                                                No archived students yet.
+                                                No archived {props.definition.title.toLowerCase()} yet.
                                             </td>
                                         </tr>
                                     ) : props.records.data.map((entry) => (
@@ -177,29 +181,35 @@ export default function Manage(props: Props) {
                                                 const isAmount = ['monthly_rate', 'security_deposit', 'total_paid'].includes(column.value);
                                                 return <td key={column.value}>{isAmount ? `₱${Number(cell).toFixed(2)}` : String(cell ?? '')}</td>;
                                             })}
-                                            <td>
+                                            <td className="actions-cell">
                                                 <div className="row-actions">
-                                                    {props.resource === 'students' ? (
-                                                        props.archived ? (
-                                                            <button className="restore-link" type="button" onClick={() => router.post(`${routePrefix}/${String(entry.id)}/restore`)}>
-                                                                Restore
-                                                            </button>
-                                                        ) : (
-                                                            <>
-                                                                <Link className="edit-link" href={`${routePrefix}/${String(entry.id)}/edit`}>Edit</Link>
-                                                                <button className="archive-link" type="button" onClick={() => {
-                                                                    if (window.confirm('Archive this student? The record and contract history will be kept.')) {
-                                                                        router.post(`${routePrefix}/${String(entry.id)}/archive`);
-                                                                    }
-                                                                }}>Archive</button>
-                                                            </>
-                                                        )
+                                                    {props.archived ? (
+                                                        <button
+                                                            className="action-button action-button-restore"
+                                                            type="button"
+                                                            onClick={() => router.post(archiveRoute(entry.id))}
+                                                        >
+                                                            Restore
+                                                        </button>
                                                     ) : (
                                                         <>
-                                                            <Link className="edit-link" href={`${routePrefix}/${String(entry.id)}/edit`}>Edit</Link>
-                                                            <button className="delete-link" type="button" onClick={() => {
-                                                                if (window.confirm('Delete this record?')) router.delete(`${routePrefix}/${String(entry.id)}`);
-                                                            }}>Delete</button>
+                                                            <Link
+                                                                className="action-button action-button-edit"
+                                                                href={`${routePrefix}/${String(entry.id)}/edit`}
+                                                            >
+                                                                Edit
+                                                            </Link>
+                                                            <button
+                                                                className="action-button action-button-archive"
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    if (window.confirm(`Archive this ${props.definition.singular.toLowerCase()}? It will be kept and can be restored later.`)) {
+                                                                        router.post(archiveRoute(entry.id));
+                                                                    }
+                                                                }}
+                                                            >
+                                                                Archive
+                                                            </button>
                                                         </>
                                                     )}
                                                 </div>

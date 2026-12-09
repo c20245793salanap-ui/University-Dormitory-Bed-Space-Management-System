@@ -270,13 +270,13 @@ th { border-bottom: 1px solid var(--border); padding: 10px 12px; color: var(--mu
 td { border-bottom: 1px solid var(--secondary); padding: 11px 12px; color: var(--secondary-foreground); font-size: 10px; }
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: var(--muted); }
-.actions-heading { text-align: right; }
-.row-actions { display: flex; justify-content: flex-end; gap: 10px; white-space: nowrap; }
-.edit-link, .delete-link, .archive-link, .restore-link { border: 0; padding: 0; cursor: pointer; font-size: 10px; font-weight: 500; }
-.edit-link { color: var(--primary); }
-.delete-link { color: var(--destructive); background: transparent; }
-.archive-link, .restore-link { color: var(--primary); background: transparent; }
-.edit-link:hover, .delete-link:hover, .archive-link:hover, .restore-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.actions-heading, .actions-cell { width: 1%; text-align: right; white-space: nowrap; }
+.row-actions { display: flex; justify-content: flex-end; gap: 7px; white-space: nowrap; }
+.action-button { display: inline-flex; min-height: 28px; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 6px; padding: 0 9px; cursor: pointer; font-size: 10px; font-weight: 550; text-decoration: none; }
+.action-button-edit { color: var(--primary); background: var(--card); }
+.action-button-archive { color: var(--secondary-foreground); background: var(--muted); }
+.action-button-restore { color: var(--primary); background: var(--card); }
+.action-button:hover { border-color: var(--ring); background: var(--secondary); text-decoration: none; }
 .table-empty { height: 170px; text-align: center; }
 .table-empty .empty-icon, .table-empty strong, .table-empty span:last-child { display: block; margin-top: 5px; }
 .table-empty strong { color: var(--foreground); font-weight: 600; }

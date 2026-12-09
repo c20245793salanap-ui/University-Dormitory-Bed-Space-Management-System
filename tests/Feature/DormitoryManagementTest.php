@@ -64,6 +64,38 @@ class DormitoryManagementTest extends TestCase
                 ->where('records.data.0.student_name', 'Ana Garcia'));
     }
 
+    public function test_room_and_bed_slot_tables_show_the_related_building_name(): void
+    {
+        $building = DormBuilding::factory()->create(['building_name' => 'North Hall']);
+        $room = DormRoom::factory()->for($building, 'dormBuilding')->create(['room_number' => '201']);
+        $bedSlot = BedSlot::factory()->for($room, 'dormRoom')->create(['bed_slot' => 'A']);
+        $student = Student::factory()->create(['student_name' => 'Ana Garcia']);
+        DormContract::factory()->for($student)->for($bedSlot, 'bedSlot')->create();
+
+        $this->get(route('dormitory.rooms.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('definition.columns.0.value', 'dorm_building.building_name')
+                ->where('records.data.0.dorm_building.building_name', 'North Hall')
+                ->where('records.data.0.room_number', '201'));
+
+        $this->get(route('dormitory.bed-slots.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('definition.columns.0.value', 'dorm_room.dorm_building.building_name')
+                ->where('records.data.0.dorm_room.dorm_building.building_name', 'North Hall')
+                ->where('records.data.0.dorm_room.room_number', '201')
+                ->where('records.data.0.bed_slot', 'A'));
+
+        $this->get(route('dormitory.contracts.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('definition.columns.1.value', 'bed_slot.dorm_room.room_number')
+                ->where('records.data.0.student.student_name', 'Ana Garcia')
+                ->where('records.data.0.bed_slot.dorm_room.room_number', '201')
+                ->where('records.data.0.bed_slot.bed_slot', 'A'));
+    }
+
     public function test_archiving_a_student_preserves_the_student_and_contract_history(): void
     {
         $student = Student::factory()->create();
@@ -128,6 +160,100 @@ class DormitoryManagementTest extends TestCase
                 ->where('formOptions.student_id', []));
     }
 
+    public function test_archived_buildings_hide_but_preserve_their_descendants_until_restored(): void
+    {
+        $building = DormBuilding::factory()->create();
+        $room = DormRoom::factory()->for($building, 'dormBuilding')->create();
+        $bedSlot = BedSlot::factory()->for($room, 'dormRoom')->create();
+
+        $this->post(route('dormitory.buildings.archive', ['building' => $building->id]))
+            ->assertRedirect(route('dormitory.buildings.index'))
+            ->assertSessionHas('success', 'Building archived successfully.');
+
+        $this->assertModelExists($building);
+        $this->assertModelExists($room);
+        $this->assertModelExists($bedSlot);
+        $this->assertNotNull($building->fresh()->archived_at);
+        $this->get(route('dormitory.rooms.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('records.total', 0));
+        $this->get(route('dormitory.bed-slots.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('records.total', 0));
+
+        $this->post(route('dormitory.buildings.restore', ['building' => $building->id]))
+            ->assertRedirect(route('dormitory.buildings.index', ['archived' => 1]))
+            ->assertSessionHas('success', 'Building restored successfully.');
+
+        $this->assertDatabaseHas('dorm_buildings', [
+            'id' => $building->id,
+            'archived_at' => null,
+        ]);
+        $this->get(route('dormitory.rooms.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('records.total', 1)
+                ->where('records.data.0.id', $room->id));
+        $this->get(route('dormitory.bed-slots.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('records.total', 1)
+                ->where('records.data.0.id', $bedSlot->id));
+    }
+
+    public function test_room_and_bed_slot_archives_can_be_restored_without_deleting_records(): void
+    {
+        $room = DormRoom::factory()->create();
+        $bedSlot = BedSlot::factory()->for($room, 'dormRoom')->create();
+
+        $this->post(route('dormitory.bed-slots.archive', ['bedSlot' => $bedSlot->id]))
+            ->assertRedirect(route('dormitory.bed-slots.index'))
+            ->assertSessionHas('success', 'Bed slot archived successfully.');
+        $this->post(route('dormitory.bed-slots.restore', ['bedSlot' => $bedSlot->id]))
+            ->assertRedirect(route('dormitory.bed-slots.index', ['archived' => 1]))
+            ->assertSessionHas('success', 'Bed slot restored successfully.');
+
+        $this->assertModelExists($bedSlot);
+        $this->assertDatabaseHas('bed_slots', [
+            'id' => $bedSlot->id,
+            'archived_at' => null,
+        ]);
+
+        $this->post(route('dormitory.rooms.archive', ['room' => $room->id]))
+            ->assertRedirect(route('dormitory.rooms.index'))
+            ->assertSessionHas('success', 'Room archived successfully.');
+        $this->get(route('dormitory.bed-slots.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('records.total', 0));
+
+        $this->post(route('dormitory.rooms.restore', ['room' => $room->id]))
+            ->assertRedirect(route('dormitory.rooms.index', ['archived' => 1]))
+            ->assertSessionHas('success', 'Room restored successfully.');
+
+        $this->assertModelExists($room);
+        $this->get(route('dormitory.bed-slots.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('records.total', 1)
+                ->where('records.data.0.id', $bedSlot->id));
+    }
+
+    public function test_active_buildings_cannot_be_archived_while_beds_are_occupied(): void
+    {
+        $building = DormBuilding::factory()->create();
+        $room = DormRoom::factory()->for($building, 'dormBuilding')->create();
+        $bedSlot = BedSlot::factory()->for($room, 'dormRoom')->create([
+            'status' => 'Occupied',
+        ]);
+        DormContract::factory()->for($bedSlot, 'bedSlot')->create([
+            'lease_status' => 'Active',
+        ]);
+
+        $this->from(route('dormitory.buildings.index'))
+            ->post(route('dormitory.buildings.archive', ['building' => $building->id]))
+            ->assertRedirect(route('dormitory.buildings.index'))
+            ->assertSessionHas('error', 'Archive its active contracts and free its occupied beds before archiving this building.');
+
+        $this->assertDatabaseHas('dorm_buildings', [
+            'id' => $building->id,
+            'archived_at' => null,
+        ]);
+    }
+
     public function test_dashboard_counts_only_active_students(): void
     {
         Student::factory()->create();
@@ -156,13 +282,25 @@ class DormitoryManagementTest extends TestCase
         ]);
     }
 
-    public function test_student_delete_endpoint_is_unavailable(): void
+    public function test_delete_endpoints_are_unavailable_for_dormitory_records(): void
     {
         $student = Student::factory()->create();
+        $building = DormBuilding::factory()->create();
+        $room = DormRoom::factory()->for($building, 'dormBuilding')->create();
+        $bedSlot = BedSlot::factory()->for($room, 'dormRoom')->create();
+        $contract = DormContract::factory()->for($student)->for($bedSlot, 'bedSlot')->create();
 
         $this->delete('/students/'.$student->id)->assertMethodNotAllowed();
+        $this->delete('/buildings/'.$building->id)->assertMethodNotAllowed();
+        $this->delete('/rooms/'.$room->id)->assertMethodNotAllowed();
+        $this->delete('/bed-slots/'.$bedSlot->id)->assertMethodNotAllowed();
+        $this->delete('/contracts/'.$contract->id)->assertMethodNotAllowed();
 
         $this->assertModelExists($student);
+        $this->assertModelExists($building);
+        $this->assertModelExists($room);
+        $this->assertModelExists($bedSlot);
+        $this->assertModelExists($contract);
     }
 
     public function test_student_names_reject_numbers_and_other_characters(): void
@@ -459,9 +597,21 @@ class DormitoryManagementTest extends TestCase
             ->assertRedirect(route('dormitory.contracts.index'));
         $this->assertDatabaseHas('bed_slots', ['id' => $slot->id, 'status' => 'Occupied']);
 
-        $this->delete(route('dormitory.contracts.destroy', ['contract' => $contract->id]))
-            ->assertRedirect(route('dormitory.contracts.index'));
+        $this->post(route('dormitory.contracts.archive', ['contract' => $contract->id]))
+            ->assertRedirect(route('dormitory.contracts.index'))
+            ->assertSessionHas('success', 'Contract archived successfully.');
+        $this->assertModelExists($contract);
+        $this->assertNotNull($contract->fresh()->archived_at);
         $this->assertDatabaseHas('bed_slots', ['id' => $slot->id, 'status' => 'Vacant']);
+
+        $this->post(route('dormitory.contracts.restore', ['contract' => $contract->id]))
+            ->assertRedirect(route('dormitory.contracts.index', ['archived' => 1]))
+            ->assertSessionHas('success', 'Contract restored successfully.');
+        $this->assertDatabaseHas('dorm_contracts', [
+            'id' => $contract->id,
+            'archived_at' => null,
+        ]);
+        $this->assertDatabaseHas('bed_slots', ['id' => $slot->id, 'status' => 'Occupied']);
     }
 
     public function test_contract_total_paid_is_recalculated_when_the_contract_is_updated(): void
@@ -565,17 +715,28 @@ class DormitoryManagementTest extends TestCase
                 ->where('editing.contract_end', '2027-05-31'));
     }
 
-    public function test_building_with_rooms_cannot_be_deleted(): void
+    public function test_archived_active_contract_cannot_be_restored_when_bed_is_occupied(): void
     {
         $building = DormBuilding::factory()->create();
-        DormRoom::factory()->for($building, 'dormBuilding')->create();
+        $room = DormRoom::factory()->for($building, 'dormBuilding')->create();
+        $bedSlot = BedSlot::factory()->for($room, 'dormRoom')->create();
+        $contract = DormContract::factory()->for($bedSlot, 'bedSlot')->create([
+            'lease_status' => 'Active',
+        ]);
 
-        $this->delete(route('dormitory.buildings.destroy', [
-            'building' => $building->id,
-        ]))
-            ->assertRedirect()
-            ->assertSessionHas('error');
+        $this->post(route('dormitory.contracts.archive', ['contract' => $contract->id]))
+            ->assertRedirect(route('dormitory.contracts.index'));
 
-        $this->assertDatabaseHas('dorm_buildings', ['id' => $building->id]);
+        $otherStudent = Student::factory()->create();
+        DormContract::factory()->for($otherStudent)->for($bedSlot, 'bedSlot')->create([
+            'lease_status' => 'Active',
+        ]);
+
+        $this->from(route('dormitory.contracts.index', ['archived' => 1]))
+            ->post(route('dormitory.contracts.restore', ['contract' => $contract->id]))
+            ->assertRedirect(route('dormitory.contracts.index', ['archived' => 1]))
+            ->assertSessionHas('error', 'This active contract cannot be restored because its bed is occupied or archived.');
+
+        $this->assertNotNull($contract->fresh()->archived_at);
     }
 }

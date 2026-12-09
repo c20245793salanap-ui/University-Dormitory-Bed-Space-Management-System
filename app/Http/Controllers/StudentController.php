@@ -49,14 +49,14 @@ class StudentController extends Controller
 
     public function archive(int $student): RedirectResponse
     {
-        $this->service->archiveStudent($student);
+        $this->service->archive('students', $student);
 
         return to_route('dormitory.students.index')->with('success', 'Student archived successfully.');
     }
 
     public function restore(int $student): RedirectResponse
     {
-        $this->service->restoreStudent($student);
+        $this->service->restore('students', $student);
 
         return to_route('dormitory.students.index', ['archived' => 1])
             ->with('success', 'Student restored successfully.');

@@ -19,6 +19,7 @@ class DormBuildingController extends Controller
         return Inertia::render('Dormitory/Manage', $this->service->managementData(
             'buildings',
             search: $request->query('search', ''),
+            archived: $request->boolean('archived'),
         ));
     }
 
@@ -46,12 +47,20 @@ class DormBuildingController extends Controller
         return to_route('dormitory.buildings.index')->with('success', 'Building updated successfully.');
     }
 
-    public function destroy(int $building): RedirectResponse
+    public function archive(int $building): RedirectResponse
     {
-        if (! $this->service->delete('buildings', $building)) {
-            return back()->with('error', 'This building has rooms and cannot be deleted yet.');
+        if (! $this->service->archive('buildings', $building)) {
+            return back()->with('error', 'Archive its active contracts and free its occupied beds before archiving this building.');
         }
 
-        return to_route('dormitory.buildings.index')->with('success', 'Building deleted successfully.');
+        return to_route('dormitory.buildings.index')->with('success', 'Building archived successfully.');
+    }
+
+    public function restore(int $building): RedirectResponse
+    {
+        $this->service->restore('buildings', $building);
+
+        return to_route('dormitory.buildings.index', ['archived' => 1])
+            ->with('success', 'Building restored successfully.');
     }
 }
