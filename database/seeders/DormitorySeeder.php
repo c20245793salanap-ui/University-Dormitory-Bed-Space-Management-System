@@ -78,7 +78,7 @@ class DormitorySeeder extends Seeder
                     'contract_start' => $start,
                 ],
                 [
-                    'monthly_rate' => min((float) $rate, 99),
+                    'monthly_rate' => min((float) $rate, 999999),
                     'contract_end' => $end,
                     'security_deposit' => $deposit,
                     'total_paid' => $paid,

@@ -34,7 +34,7 @@ if (studentNameInput) {
 }
 
 if (monthlyRateInput && securityDepositInput && totalPaidInput) {
-    monthlyRateInput.max = '99';
+    monthlyRateInput.max = '999999';
     securityDepositInput.max = '999999';
 
     const limitInputToMax = (input) => {
