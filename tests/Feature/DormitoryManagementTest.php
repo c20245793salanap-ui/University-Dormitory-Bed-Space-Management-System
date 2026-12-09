@@ -230,7 +230,7 @@ class DormitoryManagementTest extends TestCase
             ->post(route('dormitory.contracts.store'), [
                 'student_id' => $student->id,
                 'bed_slot_id' => $slot->id,
-                'monthly_rate' => 100,
+                'monthly_rate' => 1000000,
                 'contract_start' => '2026-11-01',
                 'contract_end' => '2027-05-31',
                 'security_deposit' => 1000000,
@@ -238,7 +238,7 @@ class DormitoryManagementTest extends TestCase
             ])
             ->assertRedirect(route('dormitory.contracts.index'))
             ->assertSessionHasErrors([
-                'monthly_rate' => 'The monthly rate cannot exceed ₱99.',
+                'monthly_rate' => 'The monthly rate cannot exceed ₱999999.',
                 'security_deposit' => 'The security deposit cannot exceed ₱999999.',
             ]);
 

@@ -340,7 +340,7 @@ class DormitoryService
                 'fields' => [
                     ['name' => 'student_id', 'label' => 'Student', 'type' => 'select'],
                     ['name' => 'bed_slot_id', 'label' => 'Bed slot', 'type' => 'select'],
-                    ['name' => 'monthly_rate', 'label' => 'Monthly rate (₱)', 'type' => 'number', 'step' => '0.01', 'min' => '0', 'max' => '99'],
+                    ['name' => 'monthly_rate', 'label' => 'Monthly rate (₱)', 'type' => 'number', 'step' => '0.01', 'min' => '0', 'max' => '999999'],
                     ['name' => 'contract_start', 'label' => 'Contract start', 'type' => 'date'],
                     ['name' => 'contract_end', 'label' => 'Contract end', 'type' => 'date'],
                     ['name' => 'security_deposit', 'label' => 'Security deposit (₱)', 'type' => 'number', 'step' => '0.01', 'min' => '0', 'max' => '999999'],

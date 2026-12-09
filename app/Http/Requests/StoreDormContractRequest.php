@@ -22,7 +22,7 @@ class StoreDormContractRequest extends DormitoryRequest
                 Rule::unique('dorm_contracts', 'bed_slot_id')
                     ->where(fn ($query) => $query->where('lease_status', 'Active')),
             ],
-            'monthly_rate' => ['required', 'numeric', 'min:0', 'max:99'],
+            'monthly_rate' => ['required', 'numeric', 'min:0', 'max:999999'],
             'contract_start' => ['required', 'date'],
             'contract_end' => ['required', 'date', 'after_or_equal:contract_start'],
             'security_deposit' => ['required', 'numeric', 'min:0', 'max:999999'],
@@ -39,7 +39,7 @@ class StoreDormContractRequest extends DormitoryRequest
             'bed_slot_id.exists' => 'Choose an existing bed slot.',
             'bed_slot_id.unique' => 'This bed slot already has an active contract.',
             'monthly_rate.required' => 'Enter the monthly rate.',
-            'monthly_rate.max' => 'The monthly rate cannot exceed ₱99.',
+            'monthly_rate.max' => 'The monthly rate cannot exceed ₱999999.',
             'contract_start.required' => 'Choose the contract start date.',
             'contract_end.required' => 'Choose the contract end date.',
             'contract_end.after_or_equal' => 'The contract end date must be on or after its start date.',
